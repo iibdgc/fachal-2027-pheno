@@ -92,33 +92,43 @@ except Exception as e:
     sys.exit(1)
 
 # ─────────────────────────────────────────────
-# 2. NORMALIZE IDs
+# 2. NORMALIZE IDs  (keys only — originals preserved)
 # ─────────────────────────────────────────────
+# Temporary key columns are named  <col>__key  and are dropped before saving.
+KEY_SUFFIX = "__key"
+
 sot_id_cols = ["niddk_cid", "center_id", "center_alt_id", "subject_id_wes"]
 core_id_cols = ["orig_sample_id", "center_sample_id"]
 pheno_id_cols = ["consortium_id", "local_pedigree"]
 
 
-def normalize_ids(df, cols, label):
+def add_key_cols(df, cols, label):
+    """Add lowercased/stripped key columns without touching the originals."""
     for col in cols:
         if col in df.columns:
+            key_col = col + KEY_SUFFIX
             before_nulls = df[col].isna().sum()
-            df[col] = df[col].astype(str).str.strip().str.lower()
+            df[key_col] = df[col].astype(str).str.strip().str.lower()
             log.debug(
-                f"  [{label}] normalized '{col}' | pre-null count: {before_nulls}"
+                f"  [{label}] added key col '{key_col}' | pre-null count: {before_nulls}"
             )
         else:
             log.warning(f"  [{label}] ID column '{col}' not found in dataframe")
     return df
 
 
-log.info("─── Normalizing ID columns ───")
-sot = normalize_ids(sot, sot_id_cols, "sot")
-core = normalize_ids(core, core_id_cols, "core")
-pheno = normalize_ids(pheno, pheno_id_cols, "pheno")
+log.info("─── Adding normalized key columns (originals unchanged) ───")
+sot = add_key_cols(sot, sot_id_cols, "sot")
+core = add_key_cols(core, core_id_cols, "core")
+pheno = add_key_cols(pheno, pheno_id_cols, "pheno")
 
-# Log sample ID values for inspection
-for col in sot_id_cols:
+# Derive the key-column name lists used for matching
+sot_key_cols = [c + KEY_SUFFIX for c in sot_id_cols if c in sot.columns]
+core_key_cols = [c + KEY_SUFFIX for c in core_id_cols if c in core.columns]
+pheno_key_cols = [c + KEY_SUFFIX for c in pheno_id_cols if c in pheno.columns]
+
+# Log sample values for inspection (using key cols so log reflects what matching sees)
+for col in sot_key_cols:
     if col in sot.columns:
         sample = sot[col].dropna().head(5).tolist()
         n_valid = (
@@ -126,7 +136,7 @@ for col in sot_id_cols:
         )
         log.info(f"  sot[{col}] — {n_valid} non-null | sample: {sample}")
 
-for col in core_id_cols:
+for col in core_key_cols:
     if col in core.columns:
         sample = core[col].dropna().head(5).tolist()
         n_valid = (
@@ -134,7 +144,7 @@ for col in core_id_cols:
         )
         log.info(f"  core[{col}] — {n_valid} non-null | sample: {sample}")
 
-for col in pheno_id_cols:
+for col in pheno_key_cols:
     if col in pheno.columns:
         sample = pheno[col].dropna().head(5).tolist()
         n_valid = (
@@ -151,9 +161,11 @@ def is_missing(val):
 
 
 def missingness_flat(df):
+    # Exclude temporary key columns from missingness reports
+    cols = [c for c in df.columns if not c.endswith(KEY_SUFFIX)]
     n = len(df)
     results = []
-    for col in df.columns:
+    for col in cols:
         n_missing = int(df[col].apply(is_missing).sum())
         pct = round((n_missing / n) * 100, 2) if n > 0 else np.nan
         results.append(
@@ -166,10 +178,12 @@ def missingness_grouped(df, group_col):
     if group_col not in df.columns:
         log.warning(f"Column '{group_col}' not found — skipping grouped report.")
         return pd.DataFrame()
+    # Exclude temporary key columns from missingness reports
+    report_cols = [c for c in df.columns if not c.endswith(KEY_SUFFIX)]
     results = []
     for group_val, grp in df.groupby(group_col, dropna=False):
         n = len(grp)
-        for col in df.columns:
+        for col in report_cols:
             n_missing = int(grp[col].apply(is_missing).sum())
             pct = round((n_missing / n) * 100, 2) if n > 0 else np.nan
             results.append(
@@ -262,54 +276,59 @@ log.info(
 # 5. ALL-FOR-ALL FILL FUNCTION
 # ─────────────────────────────────────────────
 def fill_from_query_all_for_all(
-    sot_df, query_df, sot_id_cols, query_id_cols, content_exclude_cols, query_label
+    sot_df, query_df, sot_key_cols, query_key_cols, content_exclude_cols, query_label
 ):
     """
-    For every SOT ID column x every query ID column, find matching row indices.
-    Union all matched index pairs across all key combinations, then fill NA
-    values in SOT from the best available query match.
+    Match rows using pre-built lowercased key columns (<col>__key).
+    Original ID columns are never modified; only content columns are filled.
     """
-    # Determine fillable content columns
-    sot_content_cols = [c for c in sot_df.columns if c not in content_exclude_cols]
-    query_content_cols = [c for c in query_df.columns if c not in content_exclude_cols]
+    # Content columns: exclude all ID originals, key cols, and query-only IDs
+    sot_content_cols = [
+        c
+        for c in sot_df.columns
+        if c not in content_exclude_cols and not c.endswith(KEY_SUFFIX)
+    ]
+    query_content_cols = [
+        c
+        for c in query_df.columns
+        if c not in content_exclude_cols and not c.endswith(KEY_SUFFIX)
+    ]
     shared_cols = [c for c in sot_content_cols if c in query_content_cols]
 
     log.info(
         f"[{query_label}] All-for-all matching | "
-        f"SOT ID cols: {sot_id_cols} | Query ID cols: {query_id_cols} | "
+        f"SOT key cols: {sot_key_cols} | Query key cols: {query_key_cols} | "
         f"Shared fillable cols: {len(shared_cols)}"
     )
 
-    # Build match map: sot integer index -> query integer index
-    # Use a dict so later key pairs don't overwrite earlier matches (first match wins)
     sot_to_query_idx = {}
     pair_match_counts = {}
 
-    for sot_key in sot_id_cols:
+    for sot_key in sot_key_cols:
         if sot_key not in sot_df.columns:
             log.warning(f"  [{query_label}] SOT key '{sot_key}' not found — skipping")
             continue
-        for q_key in query_id_cols:
+        for q_key in query_key_cols:
             if q_key not in query_df.columns:
                 log.warning(
                     f"  [{query_label}] Query key '{q_key}' not found — skipping"
                 )
                 continue
 
-            # Build lookup: query ID value -> query integer positional index
+            # Build lookup: normalized value -> query positional index
             q_lookup = {}
             for q_pos, q_val in enumerate(query_df[q_key]):
                 if is_missing(q_val):
                     continue
-                v = str(q_val).strip().lower()
-                if v not in q_lookup:  # first occurrence wins
+                v = str(q_val).strip()  # already lowercased by add_key_cols
+                if v not in q_lookup:
                     q_lookup[v] = q_pos
 
             new_matches = 0
             for sot_pos, sot_val in enumerate(sot_df[sot_key]):
                 if is_missing(sot_val):
                     continue
-                v = str(sot_val).strip().lower()
+                v = str(sot_val).strip()  # already lowercased
                 if v in q_lookup and sot_pos not in sot_to_query_idx:
                     sot_to_query_idx[sot_pos] = q_lookup[v]
                     new_matches += 1
@@ -329,9 +348,9 @@ def fill_from_query_all_for_all(
         )
         return sot_df
 
-    # Fill NA values
+    # Fill NA values in content columns only
     filled_counts = {col: 0 for col in shared_cols}
-    query_arr = query_df[shared_cols].values  # numpy array for fast positional access
+    query_arr = query_df[shared_cols].values
 
     for sot_pos, q_pos in sot_to_query_idx.items():
         for col_i, col in enumerate(shared_cols):
@@ -349,7 +368,15 @@ def fill_from_query_all_for_all(
     return sot_df
 
 
-all_exclude = sot_id_cols + core_id_cols + pheno_id_cols
+# Exclude lists cover both original ID cols and their key counterparts
+all_exclude = (
+    sot_id_cols
+    + core_id_cols
+    + pheno_id_cols
+    + sot_key_cols
+    + core_key_cols
+    + pheno_key_cols
+)
 
 
 # ─────────────────────────────────────────────
@@ -359,8 +386,8 @@ log.info("─── Applying fills: corepheno (all-for-all) ───")
 sot = fill_from_query_all_for_all(
     sot,
     core,
-    sot_id_cols=sot_id_cols,
-    query_id_cols=core_id_cols,
+    sot_key_cols=sot_key_cols,
+    query_key_cols=core_key_cols,
     content_exclude_cols=all_exclude,
     query_label="corepheno",
 )
@@ -369,22 +396,24 @@ log.info("─── Applying fills: phenotype-v2 (all-for-all) ───")
 sot = fill_from_query_all_for_all(
     sot,
     pheno,
-    sot_id_cols=sot_id_cols,
-    query_id_cols=pheno_id_cols,
+    sot_key_cols=sot_key_cols,
+    query_key_cols=pheno_key_cols,
     content_exclude_cols=all_exclude,
     query_label="phenov2",
 )
 
 
 # ─────────────────────────────────────────────
-# 7. SAVE ENRICHED SOT
+# 7. SAVE ENRICHED SOT  (drop temporary key columns before writing)
 # ─────────────────────────────────────────────
 output_path = os.path.join(os.getcwd(), "current_curated_master_table_enriched.csv")
 log.info(f"─── Saving enriched SOT → {output_path} ───")
 try:
-    sot.to_csv(output_path, index=False)
+    key_cols_to_drop = [c for c in sot.columns if c.endswith(KEY_SUFFIX)]
+    sot_out = sot.drop(columns=key_cols_to_drop)
+    sot_out.to_csv(output_path, index=False)
     kb = os.path.getsize(output_path) / 1024
-    log.info(f"Enriched SOT saved — shape: {sot.shape} | {kb:.1f} KB")
+    log.info(f"Enriched SOT saved — shape: {sot_out.shape} | {kb:.1f} KB")
 except Exception as e:
     log.error(f"Failed to save enriched SOT: {e}")
     log.error(traceback.format_exc())
