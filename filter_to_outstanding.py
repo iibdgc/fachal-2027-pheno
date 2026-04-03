@@ -2,7 +2,7 @@ import numpy as np
 import pandas as pd
 
 
-# ── Union-Find (Disjoint Set Union) ──────────────────────────────────────────
+# ── Union-Find ────────────────────────────────────────────────────────────────
 class UnionFind:
     def __init__(self):
         self.parent = {}
@@ -11,26 +11,33 @@ class UnionFind:
         if x not in self.parent:
             self.parent[x] = x
         while self.parent[x] != x:
-            self.parent[x] = self.parent.get(
-                self.parent[x], self.parent[x]
-            )  # path compression
+            self.parent[x] = self.parent.get(self.parent[x], self.parent[x])
             x = self.parent[x]
         return x
 
     def union(self, a, b):
         ra, rb = self.find(a), self.find(b)
         if ra != rb:
-            # Smaller string becomes child for deterministic canonical ID
-            if ra < rb:
-                self.parent[rb] = ra
-            else:
-                self.parent[ra] = rb
+            self.parent[rb] = (
+                ra  # root assignment overridden later by representative logic
+            )
 
 
 # ── Load data ─────────────────────────────────────────────────────────────────
 df = pd.read_csv("current_curated_master_table_enriched.csv", dtype=str)
 
 id_cols = ["niddk_cid", "center_id", "center_alt_id"]
+
+dis_loc_cols = [
+    "dis_loc_colorectal",
+    "dis_loc_extensive",
+    "dis_loc_gi",
+    "dis_loc_ileal",
+    "dis_loc_jejunal",
+    "dis_loc_left",
+    "dis_loc_perianal",
+    "dis_loc_proctitis",
+]
 
 NULL_VALS = {"", "NA", "nan", "none", "NaN", "None"}
 
@@ -40,18 +47,28 @@ def normalize_ids(series):
     return s.where(~s.isin(NULL_VALS), other=np.nan)
 
 
-for col in id_cols + ["GMID", "alias"]:
+for col in id_cols + ["GMID", "alias"] + dis_loc_cols:
     if col in df.columns:
         df[col] = normalize_ids(df[col])
 
-# ── Build Union-Find from all linkage sources ─────────────────────────────────
+# ── Compute missingness score (vectorized) ────────────────────────────────────
+# Score = number of dis_loc_* fields that are non-null for each row
+present_dis_loc_cols = [c for c in dis_loc_cols if c in df.columns]
+
+df["_dis_loc_score"] = df[present_dis_loc_cols].notna().sum(axis=1).astype(int)
+
+# Build a lookup: GMID -> (score, gmid) for tie-breaking
+# Higher score = more complete = preferred representative
+gmid_score = dict(zip(df["GMID"].fillna(""), df["_dis_loc_score"]))
+
+# ── Build Union-Find ──────────────────────────────────────────────────────────
 uf = UnionFind()
 
-# 1. Seed all GMIDs as nodes
 for gmid in df["GMID"].dropna():
     uf.find(gmid)
 
-# 2. Link GMID <-> each alias (vectorized split, then explode)
+# Link GMID <-> aliases
+alias_exploded = pd.DataFrame()
 if "alias" in df.columns:
     alias_exploded = (
         df[["GMID", "alias"]]
@@ -60,13 +77,12 @@ if "alias" in df.columns:
         .explode("alias")
     )
     alias_exploded["alias"] = alias_exploded["alias"].str.strip()
-    alias_exploded = alias_exploded[alias_exploded["alias"] != ""]
+    alias_exploded = alias_exploded[alias_exploded["alias"] != ""].copy()
     for gmid, alias_val in zip(alias_exploded["GMID"], alias_exploded["alias"]):
         if pd.notna(gmid):
             uf.union(gmid, alias_val)
 
-# 3. Link GMIDs that share the same id_col value
-#    Build a dict: id_value -> list of GMIDs, then union each group
+# Link GMIDs sharing the same id_col value
 for col in id_cols:
     if col not in df.columns:
         continue
@@ -78,31 +94,46 @@ for col in id_cols:
             for other in gmids[1:]:
                 uf.union(root, other)
 
-# ── Derive per-row duplicate fields ──────────────────────────────────────────
-# Map each GMID to its canonical root
-gmid_series = df["GMID"].dropna()
-root_map = {gmid: uf.find(gmid) for gmid in gmid_series}
-
-df["duplicate_group_id"] = df["GMID"].map(root_map)
-
-# Count how many actual GMIDs share each root (only count real GMIDs, not alias nodes)
+# ── Assign groups and elect representatives ───────────────────────────────────
 gmid_set = set(df["GMID"].dropna())
-root_counts = {}
-for gmid, root in root_map.items():
-    if gmid in gmid_set:
-        root_counts[root] = root_counts.get(root, 0) + 1
 
-df["_group_size"] = df["duplicate_group_id"].map(root_counts).fillna(1).astype(int)
+# Collect all GMIDs per raw root
+raw_root_to_gmids: dict[str, list[str]] = {}
+for gmid in gmid_set:
+    raw_root = uf.find(gmid)
+    raw_root_to_gmids.setdefault(raw_root, []).append(gmid)
+
+# For each group, elect the representative:
+#   - highest _dis_loc_score wins
+#   - ties broken by lexicographically smallest GMID
+gmid_to_representative: dict[str, str] = {}
+gmid_to_group_size: dict[str, int] = {}
+
+for raw_root, gmids in raw_root_to_gmids.items():
+    group_size = len(gmids)
+    representative = max(
+        gmids,
+        key=lambda g: (gmid_score.get(g, 0), [-ord(c) for c in g]),
+        # negate ord chars so lex-smallest wins on tie
+    )
+    # Simpler tie-break: sort descending by score, then ascending by gmid
+    sorted_gmids = sorted(gmids, key=lambda g: (-gmid_score.get(g, 0), g))
+    representative = sorted_gmids[0]
+    for gmid in gmids:
+        gmid_to_representative[gmid] = representative
+        gmid_to_group_size[gmid] = group_size
+
+# Map back to dataframe
+df["duplicate_group_id"] = df["GMID"].map(gmid_to_representative)
+df["_group_size"] = df["GMID"].map(gmid_to_group_size).fillna(1).astype(int)
 df["is_duplicate"] = df["_group_size"] > 1
-
-# is_representative: one row per group — the row whose GMID is the canonical root
 df["is_representative"] = df["GMID"] == df["duplicate_group_id"]
-df.loc[~df["is_duplicate"], "is_representative"] = (
-    True  # singletons are always representative
-)
+df.loc[~df["is_duplicate"], "is_representative"] = True
 
-# ── duplicate_on: which field(s) triggered linkage ───────────────────────────
-# Vectorized per-column duplicate flags
+# Expose the score as a permanent column for transparency
+df.rename(columns={"_dis_loc_score": "dis_loc_completeness"}, inplace=True)
+
+# ── duplicate_on ──────────────────────────────────────────────────────────────
 dup_flag_cols = []
 
 for col in id_cols:
@@ -113,27 +144,23 @@ for col in id_cols:
         df[flag_col] = False
     dup_flag_cols.append(flag_col)
 
-# Alias flag: row is duplicate AND has a non-null alias or its GMID appears as someone else's alias
-if "alias" in df.columns:
+if "alias" in df.columns and not alias_exploded.empty:
     alias_targets = set(alias_exploded["alias"].dropna())
     df["is_dup_alias"] = df["is_duplicate"] & (
         df["alias"].notna() | df["GMID"].isin(alias_targets)
     )
     dup_flag_cols.append("is_dup_alias")
 
-# Build duplicate_on string — vectorized via numpy string ops on the flag frame
-flag_df = df[dup_flag_cols]
 col_labels = [c.replace("is_dup_", "") for c in dup_flag_cols]
+flag_df = df[dup_flag_cols]
 
 
 def build_dup_on(flag_row):
     return ", ".join(label for label, val in zip(col_labels, flag_row) if val)
 
 
-# Use apply only on the small flag frame (booleans only — much faster than full df)
 df["duplicate_on"] = flag_df.apply(build_dup_on, axis=1)
 
-# Drop temp column
 df.drop(columns=["_group_size"], inplace=True)
 
 
@@ -148,7 +175,6 @@ def flag_from_gmid(df, id_set):
 
 
 def flag_from_id_cols(df, id_cols, id_set):
-    # Vectorized: check each id_col independently, OR the results
     mask = pd.Series(False, index=df.index)
     for col in id_cols:
         if col in df.columns:
@@ -197,13 +223,15 @@ df["outstanding"] = (
 df.to_csv("current_curated_master_table_enriched_dedup_flagged.csv", index=False)
 
 # ── Summary ───────────────────────────────────────────────────────────────────
-print(f"Total records       : {len(df)}")
-print(f"Flagged duplicates  : {df['is_duplicate'].sum()}")
-print(f"Representatives     : {df['is_representative'].sum()}")
-print(f"Share-restricted    : {df['share_restricted'].sum()}")
-print(f"Deprecate           : {df['deprecate'].sum()}")
-print(f"REDCap linked       : {df['redcap_linked'].sum()}")
-print(f"Outstanding         : {df['outstanding'].sum()}")
+print(f"Total records         : {len(df)}")
+print(f"Flagged duplicates    : {df['is_duplicate'].sum()}")
+print(f"Representatives       : {df['is_representative'].sum()}")
+print(f"Share-restricted      : {df['share_restricted'].sum()}")
+print(f"Deprecate             : {df['deprecate'].sum()}")
+print(f"REDCap linked         : {df['redcap_linked'].sum()}")
+print(f"Outstanding           : {df['outstanding'].sum()}")
 print(f"\nBreakdown by field:")
 for col in dup_flag_cols:
     print(f"  {col.replace('is_dup_', '')}: {df[col].sum()} flagged rows")
+print(f"\ndis_loc_completeness distribution (duplicate groups only):")
+print(df[df["is_duplicate"]]["dis_loc_completeness"].value_counts().sort_index())
