@@ -11,6 +11,63 @@ INPUT_DIR = "./input_csvs"
 OUTPUT_DIR = "./sanitized_csvs"
 REDACTED = "[REDACTED]"
 
+# Column name substrings/patterns whose VALUES should never be redacted.
+# These are de-identified sample/participant IDs that must be preserved.
+ID_COLUMN_KEYWORDS = [
+    "sample_id",
+    "consortium_id",
+    "record_id",
+    "redcap_survey_identifier",
+    "family_id",
+    "local_pedigree",
+    "pedigree",
+    "individual",
+    "individual_id",
+    "local_id",
+    "dna_id",
+    "dna_blood_id",
+    "dna_saliva_id",
+    "blood_dna_id",
+    "saliva_dna_id",
+    "oragene_barcode",
+    "fisher_dna_id",
+    "rutgers_id",
+    "diet_id",
+    "center_sample_id",
+    "orig_sample_id",
+    "immunochip",
+    "grid",  # Phase3lock GRID column
+    "iid",  # PLINK-style individual ID
+    "fid",  # PLINK-style family ID
+    "pbmc1_id",
+    "pbmc2_id",
+    "tib_rna_id",
+    "tib_dna_id",
+    "cb_rna_id",
+    "cb_dna_id",
+    "rsb_rna_id",
+    "rsb_dna_id",
+    "cecum_rna_id",
+    "cecum_dna_id",
+    "cecum_hist_id",
+    "rectum_rna_id",
+    "rectum_dna_id",
+    "rectum_hist_id",
+    "colon_rna_id",
+    "colon_dna_id",
+    "colon_hist_id",
+    "sc_cid",
+    "sc_aid",
+    "stool_cid",
+    "stool_aid",
+    "cid_father",
+    "cid_mother",
+    "cid_child",
+    "_id",  # catch-all suffix: any column ending in _id
+    "voucher_number",
+    "other_id",
+]
+
 # ── Regex Patterns for PHI Detection ──────────────────────────────────────────
 PATTERNS = {
     "ssn": r"\b\d{3}[-\s]?\d{2}[-\s]?\d{4}\b",
@@ -63,6 +120,20 @@ DATE_PATTERNS = [
 ]
 
 
+def is_id_column(col_name: str) -> bool:
+    """Return True if the column name matches any known ID keyword."""
+    col_lower = col_name.lower()
+    for kw in ID_COLUMN_KEYWORDS:
+        # Support suffix matching (e.g. "_id") and substring matching
+        if kw.startswith("_"):
+            if col_lower.endswith(kw):
+                return True
+        else:
+            if kw in col_lower:
+                return True
+    return False
+
+
 def extract_year_from_date(value: str) -> str:
     """Attempt to parse a date string and return only the year."""
     try:
@@ -71,7 +142,6 @@ def extract_year_from_date(value: str) -> str:
     except Exception:
         pass
 
-    # Fallback: regex-based year extraction
     for entry in DATE_PATTERNS:
         pattern = entry[0]
         year_group = entry[1]
@@ -112,12 +182,10 @@ def is_date_column(series: pd.Series, col_name: str) -> bool:
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", UserWarning)
         try:
-            # format="mixed" tells pandas to infer per-element without warning
             parsed_count = (
                 pd.to_datetime(sample, errors="coerce", format="mixed").notna().sum()
             )
         except TypeError:
-            # Fallback for pandas < 2.0 where format="mixed" isn't supported
             parsed_count = (
                 pd.to_datetime(sample, errors="coerce", infer_datetime_format=True)
                 .notna()
@@ -139,8 +207,9 @@ def redact_phi_in_string(value: str) -> str:
 def sanitize_dataframe(df: pd.DataFrame) -> tuple[pd.DataFrame, list]:
     """
     Sanitize a DataFrame:
+    - Skip PHI redaction entirely for known de-identified ID columns
     - Convert date columns to year-only
-    - Redact PHI patterns in all string columns
+    - Redact PHI patterns in all other string columns
     Returns sanitized DataFrame and a list of flagged column names.
     """
     flagged_columns = []
@@ -167,6 +236,10 @@ def sanitize_dataframe(df: pd.DataFrame) -> tuple[pd.DataFrame, list]:
         ]
         if any(kw in col_lower for kw in biometric_keywords):
             flagged_columns.append(col)
+
+        # Never redact known de-identified ID columns
+        if is_id_column(col):
+            continue
 
         # Date columns: convert to year only
         if is_date_column(df[col], col):
@@ -196,7 +269,6 @@ def sanitize_csv_files(input_dir: str, output_dir: str):
             df = pd.read_csv(filepath, dtype=str, low_memory=False)
             sanitized_df, flagged = sanitize_dataframe(df)
 
-            # Preserve relative directory structure in output
             rel_path = os.path.relpath(filepath, input_dir)
             out_path = os.path.join(output_dir, rel_path)
             os.makedirs(os.path.dirname(out_path), exist_ok=True)
