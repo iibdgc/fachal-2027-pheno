@@ -56,50 +56,271 @@ def save_csv(df, filename):
         log.error(traceback.format_exc())
 
 
-# ─────────────────────────────────────────────
-# 1. LOAD DATA
-# ─────────────────────────────────────────────
-log.info("─── Loading input files ───")
+def is_missing(val):
+    return pd.isna(val) or str(val).strip() in ("", "nan", "None", "NaN")
 
-input_files = {
-    "sot": "current_curated_master_table_original.csv",
-    "core": "corepheno.3a6a0d55c889.csv",
-    "pheno": "phenotype-v2_v2.csv",
+
+# ─────────────────────────────────────────────
+# 1. SOURCE CONFIG
+# ─────────────────────────────────────────────
+BASE_DIR = os.path.join(os.getcwd(), "pheno_source_fragments")
+SOT_PATH = os.path.join(os.getcwd(), "current_curated_master_table_original.csv")
+
+# Identifier columns that live directly on the SOT and may also appear
+# (verbatim) on a source fragment. Any column here found in a given source is
+# auto-added as a matching key against the corresponding SOT key — no need to
+# repeat it per-source below.
+BASE_ID_COLS = ["GMID", "niddk_cid", "center_id", "center_alt_id", "subject_id_wes"]
+
+# QA / provenance / meta columns that must NEVER be pulled in from a source
+# fragment, regardless of which file carries them. These are owned by the
+# SOT curation process itself (flags, dedup bookkeeping, legacy dis_location/
+# dis_extent free-text fields superseded by the dis_loc_* booleans, etc.) —
+# derivative snapshots (miami/toronto) and template-derived exports
+# (BROAD/Franchimont) can all carry stale copies of these, so the exclusion
+# is applied globally rather than per-file.
+#
+# NOTE: this does NOT touch the granular dis_loc_* boolean columns
+# (dis_loc_ileal, dis_loc_colorectal, dis_loc_left, dis_loc_extensive,
+# dis_loc_proctitis, dis_loc_gi, dis_loc_jejunal, dis_loc_perianal) — those
+# are ordinary shared content columns and are filled from every source,
+# BROAD/Franchimont included, exactly as requested.
+QA_META_EXCLUDE = [
+    "flag",
+    "dis_location",
+    "dis_extent",
+    "investigator_old",
+    "smoking_ever",
+    "is_duplicate",
+    "duplicate_on",
+    "share_restricted",
+    "deprecate",
+    "redcap_linked",
+    "outstanding",
+]
+
+# The 8 boolean disease-location fields we specifically care about filling
+# and want vocabulary-audited before merge.
+DIS_LOC_COLS = [
+    "dis_loc_ileal",
+    "dis_loc_colorectal",
+    "dis_loc_left",
+    "dis_loc_extensive",
+    "dis_loc_proctitis",
+    "dis_loc_gi",
+    "dis_loc_jejunal",
+    "dis_loc_perianal",
+]
+EXPECTED_BOOL_VALUES = {"yes", "no"}
+
+# label -> (relative path under BASE_DIR, extra id cols unique to this source,
+# is this the montreal file needing special decode preprocessing)
+SOURCES = [
+    {
+        "label": "risk",
+        "path": "grc_sourced/RISK_static_fragment_FINAL.csv",
+        "extra_id_cols": ["RSKID"],
+        "montreal": False,
+    },
+    {
+        "label": "miami",
+        "path": "grc_sourced/current_curated_master_table_enriched_dedup_flagged_miami_completed_04202026.csv",
+        "extra_id_cols": [],
+        "montreal": False,
+    },
+    {
+        "label": "toronto",
+        "path": "grc_sourced/current_curated_master_table_enriched_dedup_toronto_INJECTEDV2_pw.csv",
+        "extra_id_cols": ["FamilyID", "MemberID", "SIDMSH", "consortium_id"],
+        "montreal": False,
+    },
+    {
+        "label": "montreal",
+        "path": "grc_sourced/montreal_PHENO_for_Chris_20260331.csv",
+        "extra_id_cols": ["FID", "IID", "FID3", "IID3"],
+        "montreal": True,
+    },
+    {
+        "label": "broad_cd",
+        "path": "international_center_sourced/BROAD_Louis_Edouard_CD.csv",
+        "extra_id_cols": ["orig_sample_id"],
+        "montreal": False,
+    },
+    {
+        "label": "broad_uc",
+        "path": "international_center_sourced/BROAD_Louis_Edouard_UC.csv",
+        "extra_id_cols": ["orig_sample_id"],
+        "montreal": False,
+    },
+    {
+        "label": "franchimont_cd",
+        "path": "international_center_sourced/Franchimont_CD_minimal_core_completed_FINAL.csv",
+        "extra_id_cols": [],
+        "montreal": False,
+    },
+    {
+        "label": "franchimont_uc",
+        "path": "international_center_sourced/Franchimont_UC_minimal_core_completed_FINAL.csv",
+        "extra_id_cols": [],
+        "montreal": False,
+    },
+    {
+        "label": "corepheno",
+        "path": "legacy/corepheno.3a6a0d55c889.csv",
+        "extra_id_cols": ["orig_sample_id", "center_sample_id"],
+        "montreal": False,
+    },
+    {
+        "label": "phenov2",
+        "path": "legacy/phenotype-v2_v2.csv",
+        "extra_id_cols": ["consortium_id", "local_pedigree"],
+        "montreal": False,
+    },
+]
+
+
+# ─────────────────────────────────────────────
+# 1b. MONTREAL CLASSIFICATION → BOOLEAN FLAG DECODER
+# ─────────────────────────────────────────────
+CD_LOC_MAP = {
+    "L1": {"dis_loc_ileal": "Yes", "dis_loc_colorectal": "No"},
+    "L2": {"dis_loc_ileal": "No", "dis_loc_colorectal": "Yes"},
+    "L3": {"dis_loc_ileal": "Yes", "dis_loc_colorectal": "Yes"},
+}
+UC_EXT_MAP = {
+    "E1": {"dis_loc_proctitis": "Yes", "dis_loc_left": "No", "dis_loc_extensive": "No"},
+    "E2": {"dis_loc_proctitis": "No", "dis_loc_left": "Yes", "dis_loc_extensive": "No"},
+    "E3": {"dis_loc_proctitis": "No", "dis_loc_left": "No", "dis_loc_extensive": "Yes"},
+}
+FLAG_COLS_DEFAULT_NO = [
+    "dis_loc_colorectal",
+    "dis_loc_extensive",
+    "dis_loc_gi",
+    "dis_loc_ileal",
+    "dis_loc_jejunal",
+    "dis_loc_left",
+    "dis_loc_proctitis",
+]
+
+# Only the perianal flag needs renaming on the current file — sex/diag/diag_age/
+# yob/race/review_yr/surgery/source already ship pre-aligned to sot's vocabulary.
+MONTREAL_RENAME_MAP = {
+    "perianal": "dis_loc_perianal",
 }
 
-for label, fname in input_files.items():
-    full = os.path.join(os.getcwd(), fname)
-    exists = os.path.isfile(full)
-    kb = os.path.getsize(full) / 1024 if exists else 0
-    log.info(f"  [{label}] {full} | exists={exists} | {kb:.1f} KB")
-    if not exists:
-        log.error(f"Input file not found: {full}")
+
+def decode_montreal_row(behav_raw, loc_cd_raw, ext_uc_raw):
+    out = {}
+    if not is_missing(behav_raw):
+        behav = str(behav_raw).strip().upper()
+        has_p = behav.endswith("P")
+        code = behav.rstrip("P") if has_p else behav
+        out["dis_behavior"] = code
+        if has_p:
+            out["dis_loc_perianal"] = "Yes"
+        if not is_missing(loc_cd_raw):
+            loc_str = str(loc_cd_raw).strip().upper().replace(",", "+")
+            for part in loc_str.split("+"):
+                part = part.strip()
+                if part in CD_LOC_MAP:
+                    out.update(CD_LOC_MAP[part])
+                if part == "L4":
+                    out["dis_loc_gi"] = "Yes"
+    elif not is_missing(ext_uc_raw):
+        ext_str = str(ext_uc_raw).strip().upper()
+        if ext_str in UC_EXT_MAP:
+            out.update(UC_EXT_MAP[ext_str])
+    return out
+
+
+def preprocess_montreal(df, label="montreal"):
+    df = df.copy()
+
+    missing_rename_src = [c for c in MONTREAL_RENAME_MAP if c not in df.columns]
+    if missing_rename_src:
+        log.warning(
+            f"[{label}] Rename map source column(s) not found in file: "
+            f"{missing_rename_src} — check for header drift before proceeding."
+        )
+
+    log.info(f"[{label}] Renaming columns to sot vocabulary: {MONTREAL_RENAME_MAP}")
+    df = df.rename(columns=MONTREAL_RENAME_MAP)
+
+    if "dis_loc_perianal" not in df.columns:
+        log.error(
+            f"[{label}] 'dis_loc_perianal' still absent after rename — refusing to "
+            f"default-fill, as that would silently overwrite real values. Fix the "
+            f"rename map / source header before rerunning."
+        )
         sys.exit(1)
 
-try:
-    sot = pd.read_csv(input_files["sot"], low_memory=False)
-    core = pd.read_csv(input_files["core"], low_memory=False)
-    pheno = pd.read_csv(input_files["pheno"], low_memory=False)
-    log.info(f"  sot   shape: {sot.shape}")
-    log.info(f"  core  shape: {core.shape}")
-    log.info(f"  pheno shape: {pheno.shape}")
-    log.info(f"  sot   columns: {sot.columns.tolist()}")
-    log.info(f"  core  columns: {core.columns.tolist()}")
-    log.info(f"  pheno columns: {pheno.columns.tolist()}")
-except Exception as e:
-    log.error(f"Failed to load input files: {e}")
-    log.error(traceback.format_exc())
-    sys.exit(1)
+    df["dis_behavior"] = np.nan
+    for col in FLAG_COLS_DEFAULT_NO:
+        df[col] = "No"
+
+    n_cd, n_uc, n_unclassified = 0, 0, 0
+    for idx, row in df.iterrows():
+        decoded = decode_montreal_row(
+            row.get("Dis_Behav_CD"), row.get("Dis_loc_CD"), row.get("Dis_Ext_UC")
+        )
+        if not decoded:
+            n_unclassified += 1
+            continue
+        if "dis_behavior" in decoded:
+            n_cd += 1
+        else:
+            n_uc += 1
+        for k, v in decoded.items():
+            df.at[idx, k] = v
+
+    log.info(
+        f"[{label}] Decoded {n_cd} CD rows, {n_uc} UC rows, "
+        f"{n_unclassified} rows with no Dis_Behav_CD/Dis_Ext_UC value"
+    )
+    df = df.drop(columns=["Dis_loc_CD", "Dis_Behav_CD", "Dis_Ext_UC"], errors="ignore")
+    return df
+
 
 # ─────────────────────────────────────────────
-# 2. NORMALIZE IDs  (keys only — originals preserved)
+# 1c. DIS_LOC_* VALUE VOCABULARY AUDIT
 # ─────────────────────────────────────────────
-# Temporary key columns are named  <col>__key  and are dropped before saving.
+def audit_dis_loc_vocab(df, label):
+    """
+    For each dis_loc_* column present in this source, record the distinct
+    raw (non-missing) values and flag any that aren't already 'yes'/'no'.
+    Runs BEFORE any fill, on the raw (post-rename/decode) source frame, so
+    it reflects exactly what would be copied into the SOT verbatim.
+    """
+    rows = []
+    for col in DIS_LOC_COLS:
+        if col not in df.columns:
+            continue
+        non_missing = df[col][~df[col].apply(is_missing)]
+        distinct_raw = sorted(non_missing.astype(str).str.strip().unique().tolist())
+        distinct_norm = {v.lower() for v in distinct_raw}
+        non_standard = sorted(distinct_norm - EXPECTED_BOOL_VALUES)
+        rows.append(
+            {
+                "source": label,
+                "field": col,
+                "n_non_missing": int(len(non_missing)),
+                "distinct_values": ", ".join(distinct_raw) if distinct_raw else "(none)",
+                "non_standard_values": ", ".join(non_standard) if non_standard else "",
+                "needs_review": bool(non_standard),
+            }
+        )
+        if non_standard:
+            log.warning(
+                f"  [{label}] '{col}' has non-Yes/No values: {non_standard} "
+                f"(would be copied verbatim into SOT as-is)"
+            )
+    return rows
+
+
+# ─────────────────────────────────────────────
+# 2. KEY-COLUMN HELPERS
+# ─────────────────────────────────────────────
 KEY_SUFFIX = "__key"
-
-sot_id_cols = ["niddk_cid", "center_id", "center_alt_id", "subject_id_wes"]
-core_id_cols = ["orig_sample_id", "center_sample_id"]
-pheno_id_cols = ["consortium_id", "local_pedigree"]
 
 
 def add_key_cols(df, cols, label):
@@ -117,51 +338,22 @@ def add_key_cols(df, cols, label):
     return df
 
 
-log.info("─── Adding normalized key columns (originals unchanged) ───")
-sot = add_key_cols(sot, sot_id_cols, "sot")
-core = add_key_cols(core, core_id_cols, "core")
-pheno = add_key_cols(pheno, pheno_id_cols, "pheno")
-
-# Derive the key-column name lists used for matching
-sot_key_cols = [c + KEY_SUFFIX for c in sot_id_cols if c in sot.columns]
-core_key_cols = [c + KEY_SUFFIX for c in core_id_cols if c in core.columns]
-pheno_key_cols = [c + KEY_SUFFIX for c in pheno_id_cols if c in pheno.columns]
-
-# Log sample values for inspection (using key cols so log reflects what matching sees)
-for col in sot_key_cols:
-    if col in sot.columns:
-        sample = sot[col].dropna().head(5).tolist()
-        n_valid = (
-            sot[col].apply(lambda x: str(x).strip() not in ("nan", "", "none")).sum()
-        )
-        log.info(f"  sot[{col}] — {n_valid} non-null | sample: {sample}")
-
-for col in core_key_cols:
-    if col in core.columns:
-        sample = core[col].dropna().head(5).tolist()
-        n_valid = (
-            core[col].apply(lambda x: str(x).strip() not in ("nan", "", "none")).sum()
-        )
-        log.info(f"  core[{col}] — {n_valid} non-null | sample: {sample}")
-
-for col in pheno_key_cols:
-    if col in pheno.columns:
-        sample = pheno[col].dropna().head(5).tolist()
-        n_valid = (
-            pheno[col].apply(lambda x: str(x).strip() not in ("nan", "", "none")).sum()
-        )
-        log.info(f"  pheno[{col}] — {n_valid} non-null | sample: {sample}")
+def log_key_samples(label, frame, key_cols):
+    for col in key_cols:
+        if col in frame.columns:
+            sample = frame[col].dropna().head(5).tolist()
+            n_valid = (
+                frame[col]
+                .apply(lambda x: str(x).strip() not in ("nan", "", "none"))
+                .sum()
+            )
+            log.info(f"  {label}[{col}] — {n_valid} non-null | sample: {sample}")
 
 
 # ─────────────────────────────────────────────
 # 3. MISSINGNESS HELPERS
 # ─────────────────────────────────────────────
-def is_missing(val):
-    return pd.isna(val) or str(val).strip() in ("", "nan", "None", "NaN")
-
-
 def missingness_flat(df):
-    # Exclude temporary key columns from missingness reports
     cols = [c for c in df.columns if not c.endswith(KEY_SUFFIX)]
     n = len(df)
     results = []
@@ -178,7 +370,6 @@ def missingness_grouped(df, group_col):
     if group_col not in df.columns:
         log.warning(f"Column '{group_col}' not found — skipping grouped report.")
         return pd.DataFrame()
-    # Exclude temporary key columns from missingness reports
     report_cols = [c for c in df.columns if not c.endswith(KEY_SUFFIX)]
     results = []
     for group_val, grp in df.groupby(group_col, dropna=False):
@@ -246,43 +437,17 @@ def delta_grouped(pre_df, post_df, group_col):
 
 
 # ─────────────────────────────────────────────
-# 4. PRE-RUN METRICS
-# ─────────────────────────────────────────────
-log.info("─── PRE-RUN missingness ───")
-pre_flat = missingness_flat(sot)
-pre_by_inv = missingness_grouped(sot, "investigator")
-pre_by_center = missingness_grouped(sot, "center")
-
-save_csv(pre_flat, "PRE_missingness_flat.csv")
-save_csv(pre_by_inv, "PRE_missingness_by_investigator.csv")
-save_csv(pre_by_center, "PRE_missingness_by_center.csv")
-
-log.info("\n── PRE-RUN: Missingness Flat ──\n" + pre_flat.to_string(index=False))
-log.info(
-    "\n── PRE-RUN: By Investigator (pivot) ──\n"
-    + pre_by_inv.pivot_table(
-        index="field", columns="investigator", values="pct_missing"
-    ).to_string()
-)
-log.info(
-    "\n── PRE-RUN: By Center (pivot) ──\n"
-    + pre_by_center.pivot_table(
-        index="field", columns="center", values="pct_missing"
-    ).to_string()
-)
-
-
-# ─────────────────────────────────────────────
-# 5. ALL-FOR-ALL FILL FUNCTION
+# 4. ALL-FOR-ALL FILL FUNCTION
 # ─────────────────────────────────────────────
 def fill_from_query_all_for_all(
     sot_df, query_df, sot_key_cols, query_key_cols, content_exclude_cols, query_label
 ):
     """
     Match rows using pre-built lowercased key columns (<col>__key).
+    Multiple key cols on either side are treated as interchangeable aliases:
+    a sot record matches if ANY sot key equals ANY query key value.
     Original ID columns are never modified; only content columns are filled.
     """
-    # Content columns: exclude all ID originals, key cols, and query-only IDs
     sot_content_cols = [
         c
         for c in sot_df.columns
@@ -315,12 +480,11 @@ def fill_from_query_all_for_all(
                 )
                 continue
 
-            # Build lookup: normalized value -> query positional index
             q_lookup = {}
             for q_pos, q_val in enumerate(query_df[q_key]):
                 if is_missing(q_val):
                     continue
-                v = str(q_val).strip()  # already lowercased by add_key_cols
+                v = str(q_val).strip()
                 if v not in q_lookup:
                     q_lookup[v] = q_pos
 
@@ -328,7 +492,7 @@ def fill_from_query_all_for_all(
             for sot_pos, sot_val in enumerate(sot_df[sot_key]):
                 if is_missing(sot_val):
                     continue
-                v = str(sot_val).strip()  # already lowercased
+                v = str(sot_val).strip()
                 if v in q_lookup and sot_pos not in sot_to_query_idx:
                     sot_to_query_idx[sot_pos] = q_lookup[v]
                     new_matches += 1
@@ -348,7 +512,6 @@ def fill_from_query_all_for_all(
         )
         return sot_df
 
-    # Fill NA values in content columns only
     filled_counts = {col: 0 for col in shared_cols}
     query_arr = query_df[shared_cols].values
 
@@ -368,43 +531,136 @@ def fill_from_query_all_for_all(
     return sot_df
 
 
-# Exclude lists cover both original ID cols and their key counterparts
-all_exclude = (
-    sot_id_cols
-    + core_id_cols
-    + pheno_id_cols
-    + sot_key_cols
-    + core_key_cols
-    + pheno_key_cols
+# ─────────────────────────────────────────────
+# 5. LOAD SOT
+# ─────────────────────────────────────────────
+log.info("─── Loading SOT ───")
+if not os.path.isfile(SOT_PATH):
+    log.error(f"SOT file not found: {SOT_PATH}")
+    sys.exit(1)
+sot = pd.read_csv(SOT_PATH, low_memory=False)
+log.info(f"  sot shape: {sot.shape}")
+log.info(f"  sot columns: {sot.columns.tolist()}")
+
+sot_id_cols = [c for c in BASE_ID_COLS if c in sot.columns]
+sot = add_key_cols(sot, sot_id_cols, "sot")
+sot_key_cols = [c + KEY_SUFFIX for c in sot_id_cols]
+log_key_samples("sot", sot, sot_key_cols)
+
+if len(sot_id_cols) < len(BASE_ID_COLS):
+    missing = [c for c in BASE_ID_COLS if c not in sot.columns]
+    log.warning(f"  BASE_ID_COLS missing from sot: {missing}")
+
+# Audit SOT's own dis_loc_* vocabulary too, as a baseline reference.
+audit_rows = audit_dis_loc_vocab(sot, "sot")
+
+
+# ─────────────────────────────────────────────
+# 6. PRE-RUN METRICS
+# ─────────────────────────────────────────────
+log.info("─── PRE-RUN missingness ───")
+pre_flat = missingness_flat(sot)
+pre_by_inv = missingness_grouped(sot, "investigator")
+pre_by_center = missingness_grouped(sot, "center")
+
+save_csv(pre_flat, "PRE_missingness_flat.csv")
+save_csv(pre_by_inv, "PRE_missingness_by_investigator.csv")
+save_csv(pre_by_center, "PRE_missingness_by_center.csv")
+
+log.info("\n── PRE-RUN: Missingness Flat ──\n" + pre_flat.to_string(index=False))
+log.info(
+    "\n── PRE-RUN: By Investigator (pivot) ──\n"
+    + pre_by_inv.pivot_table(
+        index="field", columns="investigator", values="pct_missing"
+    ).to_string()
+)
+log.info(
+    "\n── PRE-RUN: By Center (pivot) ──\n"
+    + pre_by_center.pivot_table(
+        index="field", columns="center", values="pct_missing"
+    ).to_string()
 )
 
 
 # ─────────────────────────────────────────────
-# 6. APPLY FILLS
+# 7. LOAD + KEY + AUDIT + FILL EACH SOURCE FRAGMENT
 # ─────────────────────────────────────────────
-log.info("─── Applying fills: corepheno (all-for-all) ───")
-sot = fill_from_query_all_for_all(
-    sot,
-    core,
-    sot_key_cols=sot_key_cols,
-    query_key_cols=core_key_cols,
-    content_exclude_cols=all_exclude,
-    query_label="corepheno",
-)
+log.info("─── Loading and merging all source fragments ───")
 
-log.info("─── Applying fills: phenotype-v2 (all-for-all) ───")
-sot = fill_from_query_all_for_all(
-    sot,
-    pheno,
-    sot_key_cols=sot_key_cols,
-    query_key_cols=pheno_key_cols,
-    content_exclude_cols=all_exclude,
-    query_label="phenov2",
-)
+# Every id col (own + extra) across every source is collected here so the
+# fill step never treats an identifier as fillable "content".
+all_id_cols_seen = set(sot_id_cols) | set(sot_key_cols)
+
+loaded_sources = []  # (label, df, key_cols) for logging/inspection after the run
+
+for src in SOURCES:
+    label = src["label"]
+    full_path = os.path.join(BASE_DIR, src["path"])
+    exists = os.path.isfile(full_path)
+    kb = os.path.getsize(full_path) / 1024 if exists else 0
+    log.info(f"  [{label}] {full_path} | exists={exists} | {kb:.1f} KB")
+    if not exists:
+        log.error(f"Source file not found: {full_path}")
+        sys.exit(1)
+
+    df = pd.read_csv(full_path, low_memory=False)
+    log.info(f"  [{label}] raw shape: {df.shape} | columns: {df.columns.tolist()}")
+
+    if src["montreal"]:
+        df = preprocess_montreal(df, label=label)
+        log.info(f"  [{label}] shape after montreal preprocessing: {df.shape}")
+
+    # Vocabulary audit runs on the frame exactly as it will be read during
+    # the fill step (post-rename/decode, pre-key) — reflects what would
+    # actually be copied into the SOT verbatim.
+    audit_rows.extend(audit_dis_loc_vocab(df, label))
+
+    own_base_ids = [c for c in BASE_ID_COLS if c in df.columns]
+    own_id_cols = own_base_ids + [c for c in src["extra_id_cols"] if c in df.columns]
+    missing_extra = [c for c in src["extra_id_cols"] if c not in df.columns]
+    if missing_extra:
+        log.warning(f"  [{label}] configured extra id cols not found: {missing_extra}")
+
+    df = add_key_cols(df, own_id_cols, label)
+    query_key_cols = [c + KEY_SUFFIX for c in own_id_cols]
+    log_key_samples(label, df, query_key_cols)
+
+    all_id_cols_seen |= set(own_id_cols) | set(query_key_cols)
+    loaded_sources.append((label, df, query_key_cols))
+
+# ── Save + log the consolidated dis_loc_* vocabulary audit ──
+audit_df = pd.DataFrame(audit_rows)
+save_csv(audit_df, "AUDIT_dis_loc_value_vocab.csv")
+log.info("\n── AUDIT: dis_loc_* raw value vocabulary by source ──\n" + audit_df.to_string(index=False))
+
+flagged = audit_df[audit_df["needs_review"]] if not audit_df.empty else pd.DataFrame()
+if not flagged.empty:
+    log.warning(
+        f"─── AUDIT: {len(flagged)} source/field combination(s) contain non-Yes/No "
+        f"values — review AUDIT_dis_loc_value_vocab.csv before trusting the fill. "
+        f"Affected: {list(zip(flagged['source'], flagged['field']))}"
+    )
+else:
+    log.info("─── AUDIT: all dis_loc_* values across all sources are already Yes/No/missing ───")
+
+# Exclude list applied to every fill call: all identifiers (across every
+# source) + all key columns + the global QA/meta protection list.
+content_exclude_cols = list(all_id_cols_seen) + QA_META_EXCLUDE
+
+for label, df, query_key_cols in loaded_sources:
+    log.info(f"─── Applying fills: {label} (all-for-all, alias keys) ───")
+    sot = fill_from_query_all_for_all(
+        sot,
+        df,
+        sot_key_cols=sot_key_cols,
+        query_key_cols=query_key_cols,
+        content_exclude_cols=content_exclude_cols,
+        query_label=label,
+    )
 
 
 # ─────────────────────────────────────────────
-# 7. SAVE ENRICHED SOT  (drop temporary key columns before writing)
+# 8. SAVE ENRICHED SOT  (drop temporary key columns before writing)
 # ─────────────────────────────────────────────
 output_path = os.path.join(os.getcwd(), "current_curated_master_table_enriched.csv")
 log.info(f"─── Saving enriched SOT → {output_path} ───")
@@ -420,7 +676,7 @@ except Exception as e:
 
 
 # ─────────────────────────────────────────────
-# 8. POST-RUN METRICS
+# 9. POST-RUN METRICS
 # ─────────────────────────────────────────────
 log.info("─── POST-RUN missingness ───")
 post_flat = missingness_flat(sot)
@@ -447,7 +703,7 @@ log.info(
 
 
 # ─────────────────────────────────────────────
-# 9. DELTA REPORTS
+# 10. DELTA REPORTS
 # ─────────────────────────────────────────────
 log.info("─── DELTA reports ───")
 d_flat = delta_flat(pre_flat, post_flat)
@@ -464,7 +720,7 @@ log.info("\n── DELTA: By Center ──\n" + d_center.to_string(index=False))
 
 
 # ─────────────────────────────────────────────
-# 10. FINAL DIRECTORY LISTING
+# 11. FINAL DIRECTORY LISTING
 # ─────────────────────────────────────────────
 log.info("─── Final output directory listing ───")
 try:
