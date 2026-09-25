@@ -64,7 +64,9 @@ def is_missing(val):
 # 1. SOURCE CONFIG
 # ─────────────────────────────────────────────
 BASE_DIR = os.path.join(os.getcwd(), "pheno_source_fragments")
-SOT_PATH = os.path.join(os.getcwd(), "current_curated_master_table_original.csv")
+SOT_PATH = os.path.join(
+    os.getcwd(), "current_curated_master_table_broad_id_harmonized.csv"
+)
 
 # Identifier columns that live directly on the SOT and may also appear
 # (verbatim) on a source fragment. Any column here found in a given source is
@@ -304,7 +306,9 @@ def audit_dis_loc_vocab(df, label):
                 "source": label,
                 "field": col,
                 "n_non_missing": int(len(non_missing)),
-                "distinct_values": ", ".join(distinct_raw) if distinct_raw else "(none)",
+                "distinct_values": (
+                    ", ".join(distinct_raw) if distinct_raw else "(none)"
+                ),
                 "non_standard_values": ", ".join(non_standard) if non_standard else "",
                 "needs_review": bool(non_standard),
             }
@@ -631,7 +635,10 @@ for src in SOURCES:
 # ── Save + log the consolidated dis_loc_* vocabulary audit ──
 audit_df = pd.DataFrame(audit_rows)
 save_csv(audit_df, "AUDIT_dis_loc_value_vocab.csv")
-log.info("\n── AUDIT: dis_loc_* raw value vocabulary by source ──\n" + audit_df.to_string(index=False))
+log.info(
+    "\n── AUDIT: dis_loc_* raw value vocabulary by source ──\n"
+    + audit_df.to_string(index=False)
+)
 
 flagged = audit_df[audit_df["needs_review"]] if not audit_df.empty else pd.DataFrame()
 if not flagged.empty:
@@ -641,7 +648,9 @@ if not flagged.empty:
         f"Affected: {list(zip(flagged['source'], flagged['field']))}"
     )
 else:
-    log.info("─── AUDIT: all dis_loc_* values across all sources are already Yes/No/missing ───")
+    log.info(
+        "─── AUDIT: all dis_loc_* values across all sources are already Yes/No/missing ───"
+    )
 
 # Exclude list applied to every fill call: all identifiers (across every
 # source) + all key columns + the global QA/meta protection list.

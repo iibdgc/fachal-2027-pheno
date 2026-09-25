@@ -36,7 +36,8 @@ for col in SOT_ID_COLS:
     sot[col] = sot[col].str.strip()  # str.strip() on NaN stays NaN safely
 
 sot_filtered = sot[
-    (sot[SOT_OUTSTANDING_COL].str.upper() == "TRUE") & (sot[SOT_DEPRECATE_COL] == "")
+    (sot[SOT_OUTSTANDING_COL].str.upper() == "TRUE")
+    & (sot[SOT_DEPRECATE_COL].str.upper() != "TRUE")
 ].copy()
 
 del sot  # free full table
