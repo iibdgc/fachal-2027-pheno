@@ -44,7 +44,8 @@ def do_release():
     if rel.exists():
         shutil.rmtree(rel)
     rel.mkdir(parents=True)
-    keep = ["rulebook.md", "what_changed.md", "open_questions.md", "signoff.md", "analyst_briefing.md",
+    keep = ["packet.html", "rulebook.md", "what_changed.md", "open_questions.md",
+            "signoff.md", "analyst_briefing.md", "data_dictionary.md", "diagnostics.md",
             "data_dictionary.md", "diagnostics.md",
             "cleaned_master_table.csv", "analysis_flags.csv",
             "data_dictionary.csv", "data_dictionary.json", "cleaning_summary.json"]

@@ -127,7 +127,7 @@ def open_items(run) -> pd.DataFrame:
         "1b",
         "Rows with suspected column shifts",
         f"{fmt_n(shift_n)} rows flagged (3+ fields landed in the wrong columns)",
-        "Values in these rows are in the wrong fields; the cleaner cannot repair them, "
+        "Values in these rows are in the wrong columns; the cleaner cannot repair them, "
         "and they are excluded from the analysis set",
         "Excluded until the source export is fixed",
         "Confirm exclusion, or schedule a source fix first",
@@ -166,7 +166,7 @@ def open_items(run) -> pd.DataFrame:
         f"{fmt_n(n_bad)} rows where age at diagnosis disagrees with "
         "year of diagnosis minus year of birth by more than 2 years",
         "The fields may record different things (age at enrollment vs age at diagnosis)",
-        f"Keep both fields; QC flags >{CFG.diag_age_tol} yr (diagnostics), this sheet lists the clear >2-yr outliers"
+        f"Keep both fields; QC flags >{CFG.diag_age_tol} yr (diagnostics), this sheet lists the clear >2-yr outliers",
         "Which field is authoritative? Derive age from years where it is blank?",
         "diag_age",
     )
@@ -186,23 +186,22 @@ def open_items(run) -> pd.DataFrame:
         "smoking",
     )
 
-    s_chk = sum(
-        int(checks[k]["mask"].sum())
-        for k in (
-            "surgery_yes_but_year_missing",
-            "surgery_no_but_year_present",
-            "surgery_before_diagnosis",
-            "surgery_subtype_without_surgery",
-        )
-        if k in checks
-    )
+    _surg = [k for k in ("surgery_yes_but_year_missing", "surgery_no_but_year_present",
+                         "surgery_before_diagnosis", "surgery_subtype_without_surgery")
+             if k in checks]
+    s_chk = sum(int(checks[k]["mask"].sum()) for k in _surg)
+    surgery_ws_rows = int(pd.concat([checks[k]["mask"] for k in _surg], axis=1)
+                          .any(axis=1).sum()) if _surg else 0
     add(
         "6",
         "Surgery fields",
         f"{fmt_n(s_chk)} check-hits across inconsistent surgery entries "
         "(surgery flag without year, year without surgery, year before diagnosis, subtype without surgery); "
         f"{fmt_n(surgery_ws_rows)} unique rows - see worksheet",
-        ...,
+        "Surgery flag, year and subtypes disagree in these rows; downstream surgery analyses would mis-score them",
+        "Flagged, not fixed - the raw fields are kept; the conflicting rows are in the worksheet for review",
+        "Which field is authoritative - flag, year or subtype? Correct the year, or leave conflicts to clinical review?",
+        "surgery",
     )
 
     if "race" in clean:
@@ -211,7 +210,6 @@ def open_items(run) -> pd.DataFrame:
             rc.map(lambda v: bool(re.fullmatch(r"\d+", v)) or len(v) <= 2).sum()
         )
         n_miss = int(clean["race"].isna().sum())
-
     else:
         n_code = n_miss = 0
     add(
@@ -353,6 +351,7 @@ def open_items(run) -> pd.DataFrame:
         "Confirm the treatment of unknown-like labels",
     )
     return pd.DataFrame(items)
+
 
 
 def merged_questions(run) -> pd.DataFrame:
