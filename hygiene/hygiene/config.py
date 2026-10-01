@@ -1,4 +1,4 @@
-"""Analyst-editable settings. Anything that changes a result lives here or in the two CSV registries."""
+"""Analyst-editable settings. Anything that changes a result lives here or in rules/."""
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -10,12 +10,16 @@ ROOT = Path(__file__).resolve().parent.parent
 
 @dataclass(frozen=True)
 class Settings:
-    # paths (relative to the working directory, except the registries)
+    # input data
     source_path: str = "current_curated_master_table_enriched_dedup_flagged.csv"
     out_dir: Path = Path("hygiene_out")
-    approved_map_path: Path = Path("value_maps_approved.csv")
-    registry_path: Path = ROOT / "field_registry.csv"
-    synonyms_path: Path = ROOT / "value_synonyms.csv"
+
+    # rules (all human-decided inputs live in rules/)
+    registry_path: Path = ROOT / "rules" / "field_registry.csv"
+    synonyms_path: Path = ROOT / "rules" / "value_synonyms.csv"
+    approved_map_path: Path = ROOT / "rules" / "value_maps_approved.csv"
+    decision_log_path: Path = ROOT / "rules" / "decision_log.csv"
+    overrides_path: Path = ROOT / "rules" / "record_overrides.csv"
 
     # reporting
     share_safe: bool = True      # counts < k_share shown as "<5"; names and IDs never printed
@@ -35,6 +39,7 @@ class Settings:
     diag_age_tol: int = 1                  # years of slack in diag_age vs diag_yr - yob
     control_means_control: str = "1"       # value of `control` that denotes a control
     shift_min_hits: int = 3                # quarantined shift-signature fields in a row => suspected shift
+    exclude_no_gmid: bool = False          # decision 1a (2026-10-01): rows without a GMID stay in the set
 
     def __post_init__(self):
         assert self.unknown_policy in ("null", "level"), "unknown_policy must be 'null' or 'level'"

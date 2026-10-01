@@ -7,7 +7,8 @@ import pandas as pd
 from hygiene.checks import funnel_steps, two_digit_yob
 from hygiene.cleaning import UNKNOWN_LABELS
 from hygiene.config import CFG
-from hygiene.pipeline import Run, code_sha, sha12, write_manifest
+from hygiene.pipeline import Run, code_sha, out, sha12, write_manifest, write_md
+from hygiene.review import merged_questions
 from hygiene.util import fmt_n, md_table, norm_key, ws_clean
 
 CFG.out_dir.mkdir(exist_ok=True)
@@ -66,7 +67,8 @@ def save_decisions(top, path=CFG.out_dir / "analyst_decisions.csv"):
 
 
 # ---------------------------------------------------------------- row populations
-no_gmid, shift = flags.exclude_no_gmid, flags.exclude_column_shift
+no_gmid, shift = flags.no_gmid, flags.exclude_column_shift
+no_gmid_dup = flags.no_gmid_duplicate_of_row_with_gmid
 excl = no_gmid | shift
 grp = raw["duplicate_group_id"] if "duplicate_group_id" in raw else pd.Series(np.nan, index=IDX)
 okg = grp.notna()
@@ -80,7 +82,7 @@ partial = int(((hits >= 1) & (hits < CFG.shift_min_hits)).sum())
 
 pop = pd.DataFrame([
     dict(population="All rows", rows=n_(N)),
-    dict(population="No GMID (never entered the ID/dedup pipeline)", rows=cell(cnt(no_gmid), N)),
+    dict(population="No GMID (kept in the set, decision 1a; may duplicate GMID rows)", rows=cell(cnt(no_gmid), N)),
     dict(population="Suspected column shift", rows=cell(cnt(shift), N)),
     dict(population="Both of the above", rows=n_(cnt(no_gmid & shift))),
     dict(population="Everything else", rows=cell(cnt(~excl), N)),
@@ -122,8 +124,9 @@ funnel_sens = pd.DataFrame([
     dict(scenario="Default analysis set", rows=cell(n_final, N)),
     dict(scenario="   of which cases", rows=n_(n_cases)),
     dict(scenario="   of which controls", rows=n_(n_ctrls)),
-    dict(scenario="Decision 1: rows added if no-GMID rows are kept (determinate status, not deprecated; no dedup group to check)", rows=n_(add_gmid)),
-    dict(scenario="Decision 1: rows added if column-shifted rows are kept (representative, determinate status, not deprecated)", rows=n_(add_shift)),
+    dict(scenario="   of which rows without a GMID (decision 1a: kept)", rows=n_(cnt(final & no_gmid))),
+    dict(scenario="   of which no-GMID rows likely duplicating a GMID row", rows=n_(cnt(final & no_gmid_dup))),
+    dict(scenario="Decision 1b: rows added if column-shifted rows are kept (representative, determinate status, not deprecated)", rows=n_(add_shift)),
     dict(scenario="Decision 2: undetermined rows that carry a CD/UC/Indeterminate `diag` (would become cases if `diag` were a fallback)",
          rows=n_(cnt(und & pre_case & dg.isin(["CD", "UC", "Indeterminate"])))),
     dict(scenario="Decision 2: undetermined rows whose `diag` is 'Unaffected' (would become controls)",
@@ -374,11 +377,13 @@ S("Field coverage (share of rows filled after cleaning)", md_table(cov))
 S("Known gaps with a default handling (no analyst decision needed)", md_table(gaps))
 
 # ---------------------------------------------------------------- write
-top = pd.DataFrame(dec)
+m = merged_questions(run)   # item ids/text from hygiene.review, answers from rules/decision_log.csv
+m = (m.assign(_o=m["status"].isin(["open", "needs_record_review"]).astype(int))
+         .sort_values(["_o", "id"]).drop(columns="_o"))
 settings = (f"unknown_policy={CFG.unknown_policy!r}; control_means_control={CONTROL!r}; "
             f"diag_age_tol={CFG.diag_age_tol}; two_digit_yob_to_19xx={CFG.two_digit_yob_to_19xx}")
 mode = f"SHARE-SAFE (counts < {K} masked)" if SHARE else "INTERNAL (unmasked)"
-md = ["# Analyst briefing\n",
+md = ["# Analyst briefing (detail; sign-off packet in review/)\n",
       f"- Rows: {N:,}  Columns: {raw.shape[1]}  Generated: {date.today()}  ",
       f"- Mode: {mode}  ", f"- Settings: {settings}  ",
       f"- Run: source {sha12(CFG.source_path)}, approved map {sha12(CFG.approved_map_path)}, rules {code_sha()}  ",
@@ -386,11 +391,10 @@ md = ["# Analyst briefing\n",
       *([f"**CONSISTENCY WARNING:** {'; '.join(WARN)}\n"] if WARN else []),
       "Counts are cells or rows as labelled. 'Emptied' means the cell is blank in the cleaned table. "
       "The original value is kept in the internal change log.\n",
-      "## Decisions needed\n",
-      md_table(top[["id", "topic", "scale", "impact", "default_handling", "question"]]),
+      "## Decisions (answers live in rules/decision_log.csv; full table in review/open_questions.md)\n",
+      md_table(m[["id", "topic", "status", "scale", "impact", "question", "worksheet"]]),
       "## Detail\n", *sections]
-(CFG.out_dir / "analyst_briefing.md").write_text("\n".join(md), encoding="utf-8")
-save_decisions(top)
+write_md(out("review", "analyst_briefing.md"), "\n".join(md))
 write_manifest("04_analyst_briefing", __file__, extra=dict(rows=N, default_analysis_rows=n_final))
 for w in WARN: print("WARNING:", w)
-print("Wrote analyst_briefing.md, analyst_decisions.csv (outcomes preserved), manifest_04_analyst_briefing.json")
+print("Wrote review/analyst_briefing.md, manifest")

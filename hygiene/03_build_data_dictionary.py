@@ -4,7 +4,7 @@ from datetime import date
 
 import pandas as pd
 from hygiene.config import CFG
-from hygiene.pipeline import Run, write_manifest
+from hygiene.pipeline import Run, out, write_manifest, write_md
 from hygiene.util import fmt_n, md_table
 
 CFG.out_dir.mkdir(exist_ok=True)
@@ -74,8 +74,8 @@ for c in df.columns:
         historical_issues_fixed="; ".join(f"{k}={fmt_n(v)}" for k, v in fixed.items()),
         owner=sp.owner or "TODO"))
 dd = pd.DataFrame(rows)
-dd.to_csv(CFG.out_dir / "data_dictionary.csv", index=False)
-pd.DataFrame(vocab).to_csv(CFG.out_dir / "controlled_vocabularies.csv", index=False)  # INTERNAL: full domain lists
+dd.to_csv(out("machine", "data_dictionary.csv"), index=False)
+pd.DataFrame(vocab).to_csv(out("machine", "controlled_vocabularies.csv"), index=False)
 
 CONV = {
     "missing_values": "Empty cell only. No NA/N/A/'.'/#N/B/-9/999/9999 sentinels.",
@@ -89,14 +89,18 @@ CONV = {
     "multi_value": "No delimited multi-value cells in single-value fields (duplicate_on is multi-value by design).",
     "identifiers": "GMID is the row key (unique where present). Other IDs may repeat (same person or sample in several cohorts); see duplicate_group_id / is_representative.",
     "row_quality": "Rows with exclude_column_shift in analysis_flags.csv have unreliable phenotype fields until the source mapping is fixed.",
-    "changes": "Edit field_registry.csv, value_synonyms.csv or hygiene/config.py, regenerate this file, and bump the version.",
+    "changes": "Edit the rule files in rules/ (field_registry.csv, value_synonyms.csv, "
+    "value_maps_approved.csv, record_overrides.csv) or hygiene/config.py, regenerate "
+    "this file, and bump the version.",
 }
-json.dump({"version": str(date.today()), "conventions": CONV, "fields": json.loads(dd.to_json(orient="records"))},
-          open(CFG.out_dir / "data_dictionary.json", "w"), indent=2)
+json.dump({"version": str(date.today()), "conventions": CONV,
+           "fields": json.loads(dd.to_json(orient="records"))},
+          open(out("machine", "data_dictionary.json"), "w"), indent=2)
 md = [f"# Data Dictionary (v{date.today()})\n", "## Conventions\n", *[f"- **{k}**: {v}" for k, v in CONV.items()],
       "\n## Fields\n",
       md_table(dd[["field", "description", "description_status", "data_type", "allowed_values_or_range",
                    "privacy_class", "pct_missing", "status"]])]
-(CFG.out_dir / "data_dictionary.md").write_text("\n".join(md), encoding="utf-8")
+write_md(out("review", "data_dictionary.md"), "\n".join(md))
 write_manifest("03_build_data_dictionary", __file__, extra=dict(fields=len(dd)))
-print("Wrote data_dictionary.{md,csv,json}, controlled_vocabularies.csv")
+print("Wrote review/data_dictionary.md, machine/data_dictionary.{csv,json}, "
+      "machine/controlled_vocabularies.csv")

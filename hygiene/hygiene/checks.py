@@ -100,29 +100,45 @@ def cross_field_checks(clean: pd.DataFrame, log: pd.DataFrame | None, specs: dic
 
 def funnel_steps(f: pd.DataFrame) -> list:
     """Ordered inclusion steps. analysis_include is their AND, and 04's funnel is built from the same list."""
-    return [
-        ("All rows", pd.Series(True, index=f.index)),
-        ("Has a GMID", ~f.exclude_no_gmid),
+    steps = [("All rows", pd.Series(True, index=f.index))]
+    if CFG.exclude_no_gmid:
+        steps.append(("Has a GMID", ~f.no_gmid))
+    reps = f.is_representative
+    if not CFG.exclude_no_gmid:  # decision 1a: rows that never entered the dedup pipeline are exempt
+        reps = reps | f.no_gmid
+    steps += [
         ("Not a suspected column shift", ~f.exclude_column_shift),
-        ("Dedup representative row (is_representative = True)", f.is_representative),
+        ("Dedup representative row" + (" (no-GMID rows exempt)" if not CFG.exclude_no_gmid else ""),
+         reps),
         ("Not deprecated", ~f.deprecate),
-        ("Determinate case/control status (not conflict or undetermined)", f.case_status.isin(["case", "control"])),
+        ("Determinate case/control status (not conflict or undetermined)",
+         f.case_status.isin(["case", "control"])),
     ]
+    return steps
 
 
 def analysis_flags(raw: pd.DataFrame, clean: pd.DataFrame, checks: dict) -> pd.DataFrame:
     idx = raw.index
     col = lambda c: clean[c] if c in clean else pd.Series(np.nan, index=idx, dtype=object)
     f = pd.DataFrame(index=idx)
-    f["exclude_no_gmid"] = (raw["GMID"].isna() if "GMID" in raw else pd.Series(False, index=idx)).astype(bool)
-    sh = checks.get("suspected_column_shift")
-    f["exclude_column_shift"] = (sh["mask"] if sh else pd.Series(False, index=idx)).astype(bool)
+    f["no_gmid"] = (raw["GMID"].isna() if "GMID" in raw
+                    else pd.Series(False, index=idx)).astype(bool)
+    f["exclude_column_shift"] = (checks["suspected_column_shift"]["mask"] if
+                                 "suspected_column_shift" in checks
+                                 else pd.Series(False, index=idx)).astype(bool)
     ctl = (col("control") == CFG.control_means_control) | (col("affection") == "Unaffected")
     case = (col("control") == CFG.case_code) | (col("affection") == "Affected")
     f["case_status"] = np.select([ctl & ~case, case & ~ctl, ctl & case],
                                  ["control", "case", "conflict"], "undetermined")
     f["is_representative"] = col("is_representative") == "True"
     f["deprecate"] = col("deprecate") == "True"
+    # decision 1a companion: no-GMID rows whose orig sample id also appears on a GMID row
+    if "GMID" in raw and "Cedars_orig_sample_id" in raw:
+        known = set(raw.loc[raw["GMID"].notna(), "Cedars_orig_sample_id"].dropna())
+        f["no_gmid_duplicate_of_row_with_gmid"] = (
+            f.no_gmid & raw["Cedars_orig_sample_id"].fillna("").isin(known))
+    else:
+        f["no_gmid_duplicate_of_row_with_gmid"] = pd.Series(False, index=idx)
     inc = pd.Series(True, index=idx)
     for _, m in funnel_steps(f):
         inc &= m
