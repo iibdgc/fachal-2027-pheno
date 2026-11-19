@@ -101,6 +101,8 @@ Columns: `field, kind, privacy, flags, sentinels, placeholders, owner, descripti
 
 ### `value_synonyms.csv`
 
+**NOTE:** This file is consulted **before any cleaning rule** runs. It contains trusted, silent synonym mappings; changes here do **not** generate a change‑log entry.
+
 Columns: `field, key, canonical`.
 
 - `key` must be in normalized form: lowercase, apostrophes removed, `-` and `_` between letters turned into spaces, no spaces around `/`, no trailing `.`. Example: `Crohn's Disease` becomes `crohns disease`.
@@ -108,6 +110,8 @@ Columns: `field, key, canonical`.
 - Category variants with no synonym are merged to the most frequent variant, preferring a properly cased one.
 
 ### `value_maps_approved.csv`
+
+**NOTE:** This file is consulted **after the generic cleaning rules** (as part of the “approved‑map” stage). Each row represents a **human‑reviewed decision** and is logged (`approved_map` / `approved_null`). The release process requires all suggested mappings to be approved here.
 
 Columns: `field, raw_value, approved_canonical`.
 

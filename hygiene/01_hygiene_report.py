@@ -143,7 +143,7 @@ if not clusters.empty:
     ]
     sug_out = sug.copy()
     sug_out["n_rows"] = sug_out["n_rows"].map(fmt_n)
-    sug_out.to_csv(out("internal", "value_map_suggestions.csv"), index=False)  # lists hidden values
+    sug_out.to_csv(out("review", "value_map_suggestions.csv"), index=False)  # lists hidden values
 
 # ---- identifier integrity
 idr = []
@@ -286,4 +286,4 @@ md = [
 write_md(out("machine", "hygiene_report.md"), "\n".join(md))
 write_manifest("01_hygiene_report", __file__, extra=dict(rows=len(raw)))
 print("Wrote machine/hygiene_report.md, machine/hygiene_issues.csv, machine/rule_legend.csv, "
-      "internal/value_map_suggestions.csv")
+      "review/value_map_suggestions.csv")

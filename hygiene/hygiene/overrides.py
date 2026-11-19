@@ -161,6 +161,6 @@ def apply_overrides(raw: pd.DataFrame, clean: pd.DataFrame):
         print(
             f"Record overrides: {len(rep)} row(s) - applied {n_applied}, "
             f"no_change {int((rep.status == 'no_change').sum())}, errors {n_err} "
-            f"(full report: internal/overrides_applied.csv)"
+            f"(full report: review/overrides_applied.csv)"
         )
     return clean, log_df, rep

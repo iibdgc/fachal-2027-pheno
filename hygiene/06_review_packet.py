@@ -39,17 +39,17 @@ write_md(out("review", "what_changed.md"), what_changed_md(run))
 write_md(out("review", "open_questions.md"), open_questions_md(run))
 write_md(out("review", "signoff.md"), signoff_md(run))
 
-# internal/review_worksheets/ - record-level, has IDs (one file per review topic)
+# review/review_worksheets/ - record-level, has IDs (one file per review topic)
 ws = worksheets(run)
-wsdir = CFG.out_dir / "internal" / "review_worksheets"
+wsdir = CFG.out_dir / "review" / "review_worksheets"
 wsdir.mkdir(parents=True, exist_ok=True)
 for name, w in ws.items():
     w.to_csv(wsdir / f"{name}.csv", index=False)
 
-# internal/records_to_review - the untouched SOT table + filter columns (your navigation file)
+# review/records_to_review - the untouched SOT table + filter columns (your navigation file)
 rt = records_to_review(run)
-rt.to_csv(out("internal", "records_to_review.csv"), index=False)
-out("internal", "records_to_review.html").write_text(records_html(rt), encoding="utf-8")
+rt.to_csv(out("review", "records_to_review.csv"), index=False)
+out("review", "records_to_review.html").write_text(records_html(rt), encoding="utf-8")
 
 # machine/open_items.csv - the current slate of items; the release gate checks it vs decision_log
 items = open_items(run)
@@ -58,8 +58,8 @@ items.to_csv(out("machine", "open_items.csv"), index=False)
 write_manifest("06_review_packet", __file__,
                extra=dict(worksheets={k: len(v) for k, v in ws.items()},
                           open_items=list(items["id"])))
-print(f"Wrote review/ (4 docs + HTML), {len(ws)} worksheets in internal/review_worksheets/, "
-      "internal/records_to_review.{csv,html}, machine/open_items.csv")
+print(f"Wrote review/ (4 docs + HTML), {len(ws)} worksheets in review/review_worksheets/, "
+      "review/records_to_review.{csv,html}, machine/open_items.csv")
 for name, w in ws.items():
     print(f"  worksheet {name}: {len(w)} row(s)")
     

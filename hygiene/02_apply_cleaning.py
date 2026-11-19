@@ -15,11 +15,11 @@ rec_id = run.record_id
 log = run.log.copy()
 log.insert(1, "record_id", log["row"].map(rec_id))
 log.insert(2, "source_line", log["row"] + 2)
-log.to_csv(out("internal", "cleaning_change_log.csv"), index=False)
+log.to_csv(out("review", "cleaning_change_log.csv"), index=False)
 log[log.action == "quarantine"].to_csv(
-    out("internal", "cleaning_quarantine.csv"), index=False
+    out("review", "cleaning_quarantine.csv"), index=False
 )
-run.ov_report.to_csv(out("internal", "overrides_applied.csv"), index=False)
+run.ov_report.to_csv(out("review", "overrides_applied.csv"), index=False)
 
 flag_rows = [
     pd.DataFrame(
@@ -35,14 +35,14 @@ qc = (
 )
 qc.insert(1, "record_id", qc["row"].map(rec_id))
 qc.insert(2, "source_line", qc["row"] + 2)
-qc.to_csv(out("internal", "row_qc_flags.csv"), index=False)
+qc.to_csv(out("review", "row_qc_flags.csv"), index=False)
 
 af = run.flags.copy()
 af.insert(0, "record_id", rec_id)
 af.insert(1, "source_line", af.index + 2)
-af.to_csv(out("internal", "analysis_flags.csv"), index_label="row")
+af.to_csv(out("review", "analysis_flags.csv"), index_label="row")
 
-clean.to_csv(out("internal", "cleaned_master_table.csv"), index=False)
+clean.to_csv(out("review", "cleaned_master_table.csv"), index=False)
 
 _, log2, _ = clean_table(
     clean, specs, run.approved

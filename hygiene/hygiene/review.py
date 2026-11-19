@@ -320,7 +320,7 @@ def open_items(run) -> pd.DataFrame:
         "A7",
         "Approved value map review",
         f"{fmt_n(len(run.approved))} approved mappings in effect; suggestions in "
-        "internal/value_map_suggestions.csv",
+        "review/value_map_suggestions.csv",
         "Every approved row is a permanent label change",
         "Applied on every run",
         "Clinical sign-off of rules/value_maps_approved.csv per field before release",
@@ -378,7 +378,7 @@ def open_questions_md(run) -> str:
             f"- {len(m)} items; {n_open} still open. Answer in `rules/decision_log.csv`; this file "
             "is regenerated on every run and keeps recorded answers.  ",
             "- Items with a worksheet mean the question is settled by looking at records "
-            "(sheets in `internal/review_worksheets/`).  ",
+            "(sheets in `review/review_worksheets/`).  ",
             "- Counts are masked as `<5` in share-safe mode.",
             "",
             md_table(
@@ -533,7 +533,7 @@ def what_changed_md(run) -> str:
         "# What changed — effect of the rules",
         "",
         f"Generated {date.today()}. Counts are **cells**, not rows. Every 'removed' or 'emptied' value "
-        "sits with its original in the internal change log and in `internal/review_worksheets/` — "
+        "sits with its original in the review change log and in `review/review_worksheets/` — "
         "nothing was discarded silently.",
         "",
     ]
@@ -570,11 +570,11 @@ def what_changed_md(run) -> str:
     if n_applied:
         L += [
             f"## Record corrections: {fmt_n(n_applied)} cell(s) set after cleaning, per "
-            "`rules/record_overrides.csv` — each with reviewer and date in `internal/overrides_applied.csv`.",
+            "`rules/record_overrides.csv` — each with reviewer and date in `review/overrides_applied.csv`.",
             "",
         ]
     L.append(
-        "The open lists for review live in the worksheets under `internal/review_worksheets/`; "
+        "The open lists for review live in the worksheets under `review/review_worksheets/`; "
         "`review/open_questions.md` says which decisions they resolve."
     )
     return "\n".join(L)
@@ -609,7 +609,7 @@ def signoff_md(run) -> str:
     return "\n".join(L)
 
 
-# ------------------------------------------------------ record-level worksheets (internal/: has IDs)
+# ------------------------------------------------------ record-level worksheets (review/: has IDs)
 def worksheets(run) -> dict:
     raw, clean, log, checks, flags = run.raw, run.clean, run.log, run.checks, run.flags
     IDX, rec, out_ = raw.index, run.record_id, {}
@@ -754,7 +754,7 @@ def worksheets(run) -> dict:
     return out_
 
 
-# ------------------------------------------------------ records_to_review (internal/: source + filter columns)
+# ------------------------------------------------------ records_to_review (review/: source + filter columns)
 FLAG_COLS = [
     "no_gmid",
     "no_gmid_duplicate_of_row_with_gmid",
