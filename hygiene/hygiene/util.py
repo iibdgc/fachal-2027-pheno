@@ -49,6 +49,17 @@ def fmt_n(n, thousands: bool = False) -> str:
     return f"{n:,}" if thousands else str(n)
 
 
+def highlight_todos(text: str) -> str:
+    """Wrap occurrences of TODO in a colored span for markdown/html rendering."""
+    span = '<span style="color:#d9534f;font-weight:bold;">TODO</span>'
+    return re.sub(r'\bTODO\b', span, text)
+    """Count; below k_share it is masked in share-safe mode."""
+    n = int(n)
+    if CFG.share_safe and 0 < n < CFG.k_share:
+        return f"<{CFG.k_share}"
+    return f"{n:,}" if thousands else str(n)
+
+
 def md_table(df: pd.DataFrame) -> str:
     if df.empty:
         return "_none_\n"

@@ -107,12 +107,12 @@ def md_body(md: str) -> str:
                 rows.append(_cells(lines[i]))
                 i += 1
             body.append('<div class="tblwrap"><table><thead><tr>' +
-                        "".join(f"<th>{inline(html.escape(c))}</th>" for c in head) +
+                        "".join(f"<th>{inline(c)}</th>" for c in head) +
                         "</tr></thead><tbody>")
             for r in rows:
                 r = r + [""] * (len(head) - len(r))
                 body.append("<tr>" + "".join(
-                    f"<td>{inline(html.escape(c))}</td>" for c in r[:len(head)]) + "</tr>")
+                    f"<td>{inline(c)}</td>" for c in r[:len(head)]) + "</tr>")
             body.append("</tbody></table></div>")
             continue
         if re.match(r"([-*]|\d+\.)\s+", s):
@@ -126,7 +126,12 @@ def md_body(md: str) -> str:
         para = []
         while i < n and lines[i].strip() and not lines[i].strip().startswith(("#", "|")) \
                 and not re.match(r"([-*]|\d+\.)\s+", lines[i].strip()):
-            para.append(html.escape(lines[i].rstrip()))
+            line_raw = lines[i].rstrip()
+            # Preserve raw HTML (e.g., <span> tags) without escaping
+            if "<span" in line_raw:
+                para.append(line_raw)
+            else:
+                para.append(html.escape(line_raw))
             i += 1
         body.append("<p>" + "<br>".join(inline(p) for p in para) + "</p>")
     return "\n".join(body)

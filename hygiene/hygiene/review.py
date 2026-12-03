@@ -13,7 +13,7 @@ from .checks import two_digit_yob
 from .cleaning import GLOBAL_PLACEHOLDERS, UNKNOWN_LABELS
 from .config import CFG
 from .pipeline import code_sha, sha12
-from .util import fmt_n, md_table
+from .util import fmt_n, md_table, highlight_todos
 
 KIND_PLAIN = {
     "identifier": "identifier",
@@ -514,7 +514,7 @@ def rulebook_md(run) -> str:
         if apr or apr_null:
             if _hidden(sp):
                 L.append(
-                    f"Approved changes: {len(apr)} label change(s), {len(appr_null)} confirm-empty mapping(s) "
+                    f"Approved changes: {len(apr)} label change(s), {len(apr_null)} confirm-empty mapping(s) "
                     "(values hidden in shareable files; see `rules/value_maps_approved.csv`)"
                 )
             else:
@@ -523,7 +523,7 @@ def rulebook_md(run) -> str:
                     txt += "; confirmed empty: " + ", ".join(repr(x) for x in apr_null)
                 L.append("Approved changes: " + (txt or ""))
         L.append("")
-    return "\n".join(L)
+    return highlight_todos("\n".join(L))
 
 
 # ------------------------------------------------------ what changed
@@ -577,7 +577,7 @@ def what_changed_md(run) -> str:
         "The open lists for review live in the worksheets under `review/review_worksheets/`; "
         "`review/open_questions.md` says which decisions they resolve."
     )
-    return "\n".join(L)
+    return highlight_todos("\n".join(L))
 
 
 # ------------------------------------------------------ sign-off
@@ -606,7 +606,7 @@ def signoff_md(run) -> str:
         f"`decided` or `deferred` (via `python run_all.py --release`). Currently {len(open_)} of {len(m)} are open.",
         "",
     ]
-    return "\n".join(L)
+    return highlight_todos("\n".join(L))
 
 
 # ------------------------------------------------------ record-level worksheets (review/: has IDs)

@@ -5,7 +5,7 @@ from datetime import date
 import pandas as pd
 from hygiene.config import CFG
 from hygiene.pipeline import Run, out, write_manifest, write_md
-from hygiene.util import fmt_n, md_table
+from hygiene.util import fmt_n, md_table, highlight_todos
 
 CFG.out_dir.mkdir(exist_ok=True)
 run = Run.build()
@@ -100,7 +100,7 @@ md = [f"# Data Dictionary (v{date.today()})\n", "## Conventions\n", *[f"- **{k}*
       "\n## Fields\n",
       md_table(dd[["field", "description", "description_status", "data_type", "allowed_values_or_range",
                    "privacy_class", "pct_missing", "status"]])]
-write_md(out("review", "data_dictionary.md"), "\n".join(md))
+write_md(out("review", "data_dictionary.md"), highlight_todos("\n".join(md)))
 write_manifest("03_build_data_dictionary", __file__, extra=dict(fields=len(dd)))
 print("Wrote review/data_dictionary.md, machine/data_dictionary.{csv,json}, "
       "machine/controlled_vocabularies.csv")

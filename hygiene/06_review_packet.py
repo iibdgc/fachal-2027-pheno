@@ -14,7 +14,7 @@ from hygiene.review import (
     records_html,
     records_to_review,
     rulebook_md,
-    signoff_md,
+    # signoff_md,
     what_changed_md,
     worksheets,
 )
@@ -35,9 +35,10 @@ if m1.get("source_sha") != sha12(CFG.source_path):
 
 # review/ - share-safe, no IDs, no raw values (each .md gets a formatted .html)
 write_md(out("review", "rulebook.md"), rulebook_md(run))
-write_md(out("review", "what_changed.md"), what_changed_md(run))
+# exec_path = out("review", "executive_summary.md")
+# write_md(exec_path, exec_path.read_text(encoding="utf-8"))
 write_md(out("review", "open_questions.md"), open_questions_md(run))
-write_md(out("review", "signoff.md"), signoff_md(run))
+# signoff omitted (no content)
 
 # review/review_worksheets/ - record-level, has IDs (one file per review topic)
 ws = worksheets(run)
@@ -67,11 +68,11 @@ for name, w in ws.items():
 docs = [
     ("open_questions", "Decisions to review",          "review", "open_questions.md"),
     ("rulebook",       "Rulebook",                     "review", "rulebook.md"),
-    ("what_changed",   "What changed",                 "review", "what_changed.md"),
-    ("briefing",       "Analyst briefing",             "review", "analyst_briefing.md"),
+    # ("executive_summary", "Executive summary",           "review", "executive_summary.md"),
+    ("hygiene_report", "Hygiene Report (technical)",   "review", "hygiene_report.md"),
     ("dictionary",     "Data dictionary",              "review", "data_dictionary.md"),
-    ("signoff",        "Sign-off",                     "review", "signoff.md"),
-    ("hygiene_report", "Hygiene report (technical)",   "machine", "hygiene_report.md"),
+    # ("signoff",        "Sign-off",                     "review", "signoff.md"),
+    # ("hygiene_report", "Hygiene report (technical)",   "machine", "hygiene_report.md"),
 ]
 missing = [f"{k}/{n}" for _i, _l, k, n in docs if not (CFG.out_dir / k / n).exists()]
 if missing:

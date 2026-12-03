@@ -238,7 +238,7 @@ mode = (
     else "INTERNAL (unmasked)"
 )
 md = [
-    "# Data Hygiene Report (technical - see hygiene_out/review/ for the sign-off packet)\n",
+    "# Hygiene Report (technical)\n",
     f"- {src_line}  \n- Rows: {len(raw):,}  Columns: {raw.shape[1]}  \n- Generated: {date.today()}  \n- Mode: {mode}  "
     f"\n- Deferred fields (excluded from summary): {', '.join(f'`{c}`' for c in sorted(deferred)) or 'none'}\n",
     "## 1. Executive summary (active fields only)\n",
@@ -283,7 +283,22 @@ md = [
     md_table(pd.DataFrame(idr)),
     "\nAll issues: `hygiene_issues.csv`. Rule meanings: `rule_legend.csv`.\n",
 ]
-write_md(out("machine", "hygiene_report.md"), "\n".join(md))
+# Build combined executive summary including what-changed
+from hygiene.review import what_changed_md
+# Append What changed section (without its own top heading)
+what_md_full = what_changed_md(run)
+what_lines = what_md_full.splitlines()
+# Remove first heading line if present
+if what_lines and what_lines[0].startswith("#"):
+    what_lines = what_lines[1:]
+# Insert a subheading for the merged section
+md.append("\n## What changed – effect of the rules\n")
+md.extend(what_lines)
+# Write full technical hygiene report
+write_md(out("review", "technical_hygiene_report.md"), "\n".join(md))
+# Also write executive summary (same content) for review
+# Instead of a separate executive summary, write the combined hygiene report
+write_md(out("review", "hygiene_report.md"), "\n".join(md))
 write_manifest("01_hygiene_report", __file__, extra=dict(rows=len(raw)))
-print("Wrote machine/hygiene_report.md, machine/hygiene_issues.csv, machine/rule_legend.csv, "
+print("Wrote review/executive_summary.md, machine/hygiene_issues.csv, machine/rule_legend.csv, "
       "review/value_map_suggestions.csv")

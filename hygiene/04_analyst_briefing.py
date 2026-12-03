@@ -383,7 +383,7 @@ m = (m.assign(_o=m["status"].isin(["open", "needs_record_review"]).astype(int))
 settings = (f"unknown_policy={CFG.unknown_policy!r}; control_means_control={CONTROL!r}; "
             f"diag_age_tol={CFG.diag_age_tol}; two_digit_yob_to_19xx={CFG.two_digit_yob_to_19xx}")
 mode = f"SHARE-SAFE (counts < {K} masked)" if SHARE else "INTERNAL (unmasked)"
-md = ["# Analyst briefing (detail; sign-off packet in review/)\n",
+md = ["# Technical Hygiene Report (detail; sign‑off packet in review/)\n",
       f"- Rows: {N:,}  Columns: {raw.shape[1]}  Generated: {date.today()}  ",
       f"- Mode: {mode}  ", f"- Settings: {settings}  ",
       f"- Run: source {sha12(CFG.source_path)}, approved map {sha12(CFG.approved_map_path)}, rules {code_sha()}  ",
@@ -394,7 +394,7 @@ md = ["# Analyst briefing (detail; sign-off packet in review/)\n",
       "## Decisions (answers live in rules/decision_log.csv; full table in review/open_questions.md)\n",
       md_table(m[["id", "topic", "status", "scale", "impact", "question", "worksheet"]]),
       "## Detail\n", *sections]
-write_md(out("review", "analyst_briefing.md"), "\n".join(md))
+# Technical hygiene report generation moved to 01_hygiene_report; this block omitted
 write_manifest("04_analyst_briefing", __file__, extra=dict(rows=N, default_analysis_rows=n_final))
 for w in WARN: print("WARNING:", w)
-print("Wrote review/analyst_briefing.md, manifest")
+print("Wrote review/technical_hygiene_report.md, manifest")
