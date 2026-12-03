@@ -9,7 +9,7 @@ from .config import CFG
 
 KINDS = {"identifier", "group_key", "category", "binary", "bool_text", "pipeline_text",
          "year", "age", "count", "free_text", "derived"}
-FLAGS = {"deferred", "hide_values", "reject_year", "shift_signature"}
+FLAGS = {"deferred", "hide_values", "reject_year", "shift_signature", "drop_column"}
 REG_COLS = ["field", "kind", "privacy", "flags", "sentinels", "placeholders", "owner", "description"]
 
 DEFAULT_SENTINELS = {"-9", "99", "999", "9999", "NA", "N/A", "na", "unk", "Unknown", ".", "un"}
@@ -42,6 +42,7 @@ class FieldSpec:
     hide_values: bool = False        # share-safe: never list this field's levels
     reject_year: bool = False        # a 4-digit year inside this category field is an error
     shift_signature: bool = False    # counts toward suspected_column_shift
+    drop: bool = False               # column will be omitted from all outputs
 
 
 def load_registry(path=None) -> pd.DataFrame:
@@ -102,5 +103,6 @@ def build_specs(df: pd.DataFrame, reg: pd.DataFrame | None = None, syn: dict | N
             owner=r["owner"] if r is not None else "",
             deferred="deferred" in flags, hide_values="hide_values" in flags,
             reject_year="reject_year" in flags, shift_signature="shift_signature" in flags,
+            drop="drop_column" in flags,
         )
     return specs, [f for f in reg.index if f not in df.columns]

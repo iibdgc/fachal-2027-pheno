@@ -77,6 +77,16 @@ class Run:
     def build(cls) -> "Run":
         raw = load_source()
         specs, absent = build_specs(raw)
+        # ------------------------------------------------------------
+        # Drop columns flagged with `drop_column` in the registry.
+        # They are removed from the raw DataFrame and from the specs
+        # mapping before any cleaning or downstream processing.
+        drop_cols = [c for c, s in specs.items() if getattr(s, "drop", False)]
+        if drop_cols:
+            raw = raw.drop(columns=drop_cols)
+            for c in drop_cols:
+                specs.pop(c, None)
+        # ------------------------------------------------------------
         approved = load_approved()
         clean, log, clusters = clean_table(raw, specs, approved)
         clean, ov_log, ov_report = apply_overrides(raw, clean)
