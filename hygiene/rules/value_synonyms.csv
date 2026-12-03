@@ -1,0 +1,56 @@
+field,key,canonical
+smoking_ever,never,0
+smoking_ever,never smoked,0
+smoking_ever,non smoker,0
+smoking_ever,ever,1
+smoking_ever,current,1
+smoking_ever,former,1
+smoking_ever,ex smoker,1
+smoking_ever,smoker,1
+hispanic,not hispanic or latino,0
+hispanic,hispanic or latino,1
+hispanic,not hispanic,0
+hispanic,non hispanic,0
+dis_loc_extensive,e3,1
+dis_loc_left,e2,1
+dis_loc_proctitis,e1,1
+dis_loc_perianal,perianal,1
+sex,f,Female
+sex,m,Male
+country,uk,United Kingdom
+diag,crohns disease,CD
+diag,ulcerative colitis,UC
+affection,yes,Affected
+affection,no,Unaffected
+race,caucasian,White
+race,caucasien,White
+race,refused,Declined
+race,patient declined,Declined
+race,more than one,More than one race
+race,others,Other
+race,black,Black/African American
+race,black or african american,Black/African American
+race,black african,Black/African American
+race,black/africa american,Black/African American
+race,american indian or alaska native,American Indian/Alaska Native
+race,american indian/alaskan native,American Indian/Alaska Native
+race,american indialaskan native,American Indian/Alaska Native
+smoking,never,Never
+smoking,never smoked,Never
+smoking,ex,Ex-smoker
+smoking,ex smoke,Ex-smoker
+smoking,ex smoker,Ex-smoker
+smoking,former smoker,Ex-smoker
+smoking,quit,Ex-smoker
+smoking,current,Current smoker
+smoking,smoker,Current smoker
+smoking,smoke,Current smoker
+dis_behavior,b1 (inflammatory disease),B1
+dis_behavior,b2 (stricturing disease),B2
+dis_behavior,b3 (penetrating disease),B3
+dis_behavior,"b1p (inflammatory, perianal disease)",B1p
+dis_behavior,b2p (stricturing and perianal disease),B2p
+dis_behavior,b3p (penetrating and perianal disease),B3p
+dis_behavior,b2/b3,B2 B3
+dis_behavior,b2 b3,B2 B3
+

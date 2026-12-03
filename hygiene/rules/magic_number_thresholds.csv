@@ -1,0 +1,10 @@
+parameter,default,description
+max_vocab_levels,50,"Maximum number of categorical levels shown before truncating in the data dictionary."
+heavy_unknown_threshold,5,"Number of unknown-like binary fields that flags a row as 'heavy unknown'."
+two_digit_yob_min,20,"Lower bound for treating two‑digit year of birth as a 19xx window for expansion."
+issue_group_min,25,"Minimum number of rows for an issue group to be reported in diagnostics (issue concentration)."
+suspect_quarantine_min,3,"Minimum number of quarantined fields in a row to be flagged as a suspect shifted row."
+fill_rate_diff_pct,20,"Absolute percent difference threshold for reporting fill‑rate differences between GMID‑missing rows and others."
+concentration_pct,0.5,"Top‑source concentration proportion that switches the description to 'concentrated' vs 'spread out'."
+shift_partial_min,1,"Lower bound for partial shift detection (hits >= this)."
+two_digit_yob_expand_confidence,0.90,"Confidence proportion (e.g., 90%) required to auto‑expand two‑digit YOB to 19xx."

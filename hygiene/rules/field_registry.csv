@@ -1,0 +1,75 @@
+field,kind,privacy,flags,sentinels,placeholders,owner,description
+GMID,identifier,direct_identifier,,,,,Primary row key (unique where present)
+alias,identifier,direct_identifier,,,,,
+vcf_sample_id,identifier,direct_identifier,,,,,
+niddk_cid,identifier,direct_identifier,,,,,
+center_id,identifier,direct_identifier,,,,,
+center_alt_id,identifier,direct_identifier,,,,,
+subject_id_wes,identifier,direct_identifier,,,,,
+seq_id_wes,identifier,direct_identifier,,,,,
+Cedars_orig_sample_id,identifier,direct_identifier,,,,,
+Cedars_center_sample_id,identifier,direct_identifier,,,,,
+batch,group_key,,,,,,Processing/sequencing batch (administrative)
+investigator,group_key,sensitive_clinical,hide_values,,,,Responsible investigator (administrative)
+investigator_old,group_key,,hide_values,,,,
+Cedars_mapping_source,group_key,,hide_values,,,,
+flag,group_key,,,,,,Release/version tag (consider renaming to release_version)
+race_other,free_text,sensitive_clinical,hide_values,,,,Free-text race/ancestry detail
+MissingFields,derived,,drop_column,,,,Upstream-derived list of missing fields (goes stale after cleaning)
+dis_loc_completeness,derived,,deferred,,,,Upstream-derived count of populated dis_loc_* flags (goes stale after cleaning)
+is_duplicate,bool_text,,,,,,Dedup pipeline flag (True/False)
+is_representative,bool_text,,,,,,Dedup pipeline: record kept for its group (True/False)
+is_dup_niddk_cid,bool_text,,,,,,
+is_dup_center_id,bool_text,,,,,,
+is_dup_center_alt_id,bool_text,,,,,,
+is_dup_alias,bool_text,,,,,,
+share_restricted,bool_text,,,,,,
+deprecate,bool_text,,,,,,
+redcap_linked,bool_text,,,,,,
+outstanding,bool_text,,,,,,
+duplicate_group_id,pipeline_text,,,,,,Dedup pipeline: group of records judged the same person/sample
+duplicate_on,pipeline_text,,,,,,Dedup pipeline: identifier(s) that triggered the match (multi-value by design)
+yob,year,quasi_identifier,,,,,Year of birth
+diag_yr,year,quasi_identifier,shift_signature,,,,Calendar year of diagnosis
+review_yr,year,,shift_signature,,,,Calendar year of phenotype/chart review
+surgery_yr,year,quasi_identifier,,+0|2999,,,Calendar year of (first) surgery
+smoking_start,year,,,999|9999|-9|un|0,,,Calendar year smoking started
+smoking_stop,year,,shift_signature,999|9999|-9|un|0,,,Calendar year smoking stopped
+diag_age,age,quasi_identifier,shift_signature,,,,Age at diagnosis (years)
+nocigar_day,count,,,,,,Cigarettes per day
+control,binary,,shift_signature,,,,Control-participant flag ({CONTROL} = control; confirm)
+family_history,binary,sensitive_clinical,,,,,Family history of disease flag
+hispanic,binary,quasi_identifier+sensitive_clinical,,,,,Hispanic/Latino ethnicity flag
+jewish,binary,quasi_identifier+sensitive_clinical,,,,,Jewish ancestry flag
+joint_as,binary,sensitive_clinical,,,,,
+liver_psc,binary,sensitive_clinical,,,,,Primary sclerosing cholangitis (liver) flag
+immuno_diag,binary,sensitive_clinical,,,,,
+ivster_diag,binary,sensitive_clinical,,,,,
+oralster_diag,binary,sensitive_clinical,shift_signature,,,,
+atnfcyclo_diag,binary,sensitive_clinical,shift_signature,,,,Anti-TNF/cyclosporine therapy flag
+dis_loc_colorectal,binary,sensitive_clinical,,,,,
+dis_loc_extensive,binary,sensitive_clinical,,,,,
+dis_loc_gi,binary,sensitive_clinical,,,,,
+dis_loc_ileal,binary,sensitive_clinical,,,,,
+dis_loc_jejunal,binary,sensitive_clinical,,,,,
+dis_loc_left,binary,sensitive_clinical,,,,,
+dis_loc_perianal,binary,sensitive_clinical,,,,,
+dis_loc_proctitis,binary,sensitive_clinical,,,,,
+surgery,binary,sensitive_clinical,,,,,Any surgery flag
+surgery_acute,binary,sensitive_clinical,,,,,Acute surgery flag
+surgery_chronic,binary,sensitive_clinical,,,,,Chronic-indication surgery flag
+surgery_dysplasia,binary,sensitive_clinical,shift_signature,,,,Dysplasia-related surgery flag
+smoking_ever,binary,,,,,,Ever-smoked flag
+diag,category,sensitive_clinical,,,,,Primary diagnosis category
+dis_behavior,category,sensitive_clinical,,,,,Disease behavior classification (Montreal B1-B3; p = perianal)
+family_type,category,,deferred,,,,Pedigree structure / family disease type (two concepts: split)
+race,category,quasi_identifier+sensitive_clinical,,,,,Self-reported race
+sex,category,quasi_identifier,,,,,Sex of participant
+smoking,category,,reject_year,,,,Smoking status detail
+operation_ad,category,,,,,,Operation at/after diagnosis (meaning to confirm)
+dis_location,category,sensitive_clinical,deferred,,value,,Disease location (categorical)
+dis_extent,category,sensitive_clinical,deferred,,value,,Disease extent (categorical)
+center,category,quasi_identifier+sensitive_clinical,hide_values,,,,Recruiting center
+country,category,quasi_identifier+sensitive_clinical,,,,,Country of recruitment/residence
+atnfcyclo_ind,category,sensitive_clinical,,,,,Indication for anti-TNF/cyclosporine therapy (category)
+affection,category,,,,,,Affection status (Affected/Unaffected)
