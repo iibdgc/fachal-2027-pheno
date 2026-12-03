@@ -45,7 +45,7 @@ def concentration(mask):
     if not SRC_COL or cnt(mask) == 0 or (SHARE and cnt(mask) < K): return ""
     sv = raw.loc[mask, SRC_COL].fillna("(blank)").value_counts()
     top = sv.iloc[0] / sv.sum()
-    return f"{len(sv)} sources, largest holds {100 * top:.0f}% ({'concentrated' if top >= 0.5 else 'spread out'})"
+    return f"{len(sv)} sources, largest holds {100 * top:.0f}% ({'concentrated' if top >= CFG.concentration_pct else 'spread out'})"
 
 
 dec, sections = [], []
@@ -78,7 +78,7 @@ signature = {c for c, s in specs.items() if s.shift_signature}
 sig = log[(log.action == "quarantine") & log.field.isin(signature)] if not log.empty else log
 hits = sig.groupby("row")["field"].nunique() if len(sig) else pd.Series(dtype=int)
 sig_any = pd.Series(IDX.isin(hits.index), index=IDX)
-partial = int(((hits >= 1) & (hits < CFG.shift_min_hits)).sum())
+partial = int(((hits >= CFG.shift_partial_min) & (hits < CFG.shift_min_hits)).sum())
 
 pop = pd.DataFrame([
     dict(population="All rows", rows=n_(N)),
@@ -141,7 +141,7 @@ S("Row funnel: from all rows to the default analysis set",
 bin_cols = [c for c in raw if specs[c].kind == "binary"]
 unk_n = (pd.concat([raw[c].str.strip().str.lower().isin(UNKNOWN_LABELS) for c in bin_cols], axis=1).sum(axis=1)
          if bin_cols else pd.Series(0, index=IDX))
-heavy = unk_n >= 5
+heavy = unk_n >= CFG.heavy_unknown_threshold
 
 
 def split_row(label, mask):
@@ -386,7 +386,7 @@ mode = f"SHARE-SAFE (counts < {K} masked)" if SHARE else "INTERNAL (unmasked)"
 md = ["# Technical Hygiene Report (detail; sign‑off packet in review/)\n",
       f"- Rows: {N:,}  Columns: {raw.shape[1]}  Generated: {date.today()}  ",
       f"- Mode: {mode}  ", f"- Settings: {settings}  ",
-      f"- Run: source {sha12(CFG.source_path)}, approved map {sha12(CFG.approved_map_path)}, rules {code_sha()}  ",
+      f"- Run: source {sha12(CFG.source_path)}, rules {code_sha()}  ",
       f"- Default analysis set: {n_(n_final)} rows ({n_(n_cases)} cases, {n_(n_ctrls)} controls)\n",
       *([f"**CONSISTENCY WARNING:** {'; '.join(WARN)}\n"] if WARN else []),
       "Counts are cells or rows as labelled. 'Emptied' means the cell is blank in the cleaned table. "

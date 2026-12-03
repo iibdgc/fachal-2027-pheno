@@ -28,8 +28,8 @@ def sha12(path) -> str | None:
 def code_sha() -> str:
     """Hash of everything that defines the rules: package code plus the rule CSVs."""
     h = hashlib.sha256()
-    for p in [*sorted(PKG.glob("*.py")), CFG.registry_path, CFG.synonyms_path,
-              CFG.approved_map_path]:
+    rule_paths = [*sorted(PKG.glob("*.py")), CFG.registry_path, CFG.synonyms_path]
+    for p in rule_paths:
         h.update(Path(p).read_bytes())
     return h.hexdigest()[:12]
 
@@ -108,7 +108,7 @@ def write_manifest(script: str, script_path=None, extra: dict | None = None) -> 
     m = dict(
         script=script, generated=str(date.today()),
         source=None if CFG.share_safe else Path(CFG.source_path).name,
-        source_sha=sha12(CFG.source_path), approved_map_sha=sha12(CFG.approved_map_path),
+        source_sha=sha12(CFG.source_path),
         overrides_sha=sha12(CFG.overrides_path), decision_log_sha=sha12(CFG.decision_log_path),
         rules_sha=code_sha(), script_sha=sha12(script_path) if script_path else None,
         settings=settings, **(extra or {}),

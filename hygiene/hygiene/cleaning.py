@@ -180,16 +180,13 @@ def global_category_synonyms() -> dict:
 
 
 def load_approved():
-    p = CFG.approved_map_path
-    if not p.exists():
-        raise FileNotFoundError(f"Approved map not found: {p.resolve()}")
-    df = pd.read_csv(p, dtype=str, keep_default_na=False)
-    out = {}
-    for r in df.itertuples(index=False):
-        canon = r.approved_canonical.strip()
-        if canon:
-            out[(r.field, r.raw_value)] = canon   # keep "__NULL__" as a string
-    return out
+    """Return an empty approved‑mapping dict.
+
+    All normalisations are now handled via ``value_synonyms.csv``. The function
+    remains for compatibility but always returns an empty mapping.
+    """
+    return {}
+
 
 
 # ------------------------------------------------------------------ resolvers: raw -> (new_or_None, rule, action)

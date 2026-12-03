@@ -318,12 +318,12 @@ def open_items(run) -> pd.DataFrame:
         )
     add(
         "A7",
-        "Approved value map review",
-        f"{fmt_n(len(run.approved))} approved mappings in effect; suggestions in "
+        "Value synonym review",
+        f"{fmt_n(len(run.approved))} synonym mappings in effect; suggestions in "
         "review/value_map_suggestions.csv",
         "Every approved row is a permanent label change",
         "Applied on every run",
-        "Clinical sign-off of rules/value_maps_approved.csv per field before release",
+        "Clinical sign-off of rules/value_synonyms.csv per field before release",
     )
     derived = sorted(
         c for c, s in run.specs.items() if s.kind == "derived" and not s.deferred
@@ -515,7 +515,7 @@ def rulebook_md(run) -> str:
             if _hidden(sp):
                 L.append(
                     f"Approved changes: {len(apr)} label change(s), {len(apr_null)} confirm-empty mapping(s) "
-                    "(values hidden in shareable files; see `rules/value_maps_approved.csv`)"
+                    "(values hidden in shareable files; see `rules/value_synonyms.csv`)"
                 )
             else:
                 txt = "; ".join(f"'{rv}' to '{v}'" for rv, v in sorted(apr.items()))

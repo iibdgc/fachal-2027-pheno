@@ -222,7 +222,7 @@ dec.append(
     )
 )
 dec.append(
-    "**`value_map_suggestions.csv`:** review the auto-merges. Fill `approved_canonical` and save as `value_maps_approved.csv`."
+    "**`value_map_suggestions.csv`:** review the auto‑merges. Update the mappings directly in `value_synonyms.csv` as needed."
 )
 
 # ---- assemble markdown

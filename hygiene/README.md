@@ -10,7 +10,7 @@ python run_all.py --discover   # 01 + 05 first, then 02 -> 03 -> 04 (new data or
 ```
 
 - `run_all.py` runs each script with the project root as the working directory. It stops at the first failure, including 02's idempotency check.
-- If you run a script directly, run it from the project root. `source_path`, `out_dir` and `approved_map_path` are relative to the working directory.
+- If you run a script directly, run it from the project root. `source_path` and `out_dir` are relative to the working directory.
 - Requirements: Python 3.10+ (developed on 3.12), `pandas`, `numpy`.
 
 ## Layout
@@ -25,7 +25,7 @@ run_all.py                    runs the scripts in order
 
 field_registry.csv            one row per field: type, privacy, flags, sentinels
 value_synonyms.csv            label -> canonical label, per field
-value_maps_approved.csv       human-approved overrides (your decision record)
+# value_maps_approved.csv has been removed – overrides are now handled in value_synonyms.csv
 
 hygiene/
   config.py                   all settings (paths, policies, ranges, share-safe mode)
@@ -44,7 +44,7 @@ Every script calls `Run.build()` and gets the same objects, so the scripts canno
 |---|---|
 | Add or reclassify a field, mark it deferred or hidden | `field_registry.csv` |
 | Add a spelling variant or label merge that is always right | `value_synonyms.csv` |
-| Override one specific raw value (including emptying it) | `value_maps_approved.csv` |
+| Override one specific raw value (including emptying it) | See `value_synonyms.csv` (now the sole source) |
 | Change a policy, range or share-safe setting | `hygiene/config.py` |
 | Change how a kind of field is cleaned | `hygiene/cleaning.py` |
 | Add a cross-field check | `hygiene/checks.py` |
@@ -54,7 +54,7 @@ After any change, run `python run_all.py --discover`, read the new reports, and 
 ## Workflow
 
 1. **Discover.** `python run_all.py --discover` writes `value_map_suggestions.csv`, the hygiene report and the diagnostics.
-2. **Review** `value_map_suggestions.csv`. Add the mappings you want to `value_maps_approved.csv`. Do not edit the suggestions file in place: it is regenerated on every discover run.
+2. **Review** `value_map_suggestions.csv`. Edit `value_synonyms.csv` directly to implement any needed mappings; do not edit the suggestions file in place as it is regenerated on every discover run.
 3. **Decide the open settings** (see Settings). `05_diagnostics` section 3 gives the evidence for `two_digit_yob_to_19xx`.
 4. **Freeze and produce.** `python run_all.py`.
 5. **Record analyst decisions** in `analyst_decisions.csv`. Re-running 04 keeps the recorded outcomes (matched on `id`).
@@ -67,7 +67,7 @@ Commit the code, the three CSVs and the baseline output together. The manifests 
 |---|---|---|
 | `source_path` | `current_curated_master_table_enriched_dedup_flagged.csv` | Input table (read with every column as text) |
 | `out_dir` | `hygiene_out` | Output folder |
-| `approved_map_path` | `value_maps_approved.csv` | Approved overrides. A missing file is an error. |
+| `approved_map_path` | *(removed)* | Overrides now handled via `value_synonyms.csv`. |
 | `share_safe` | `True` | Mask counts below `k_share`; never print names or IDs |
 | `k_share` | `5` | Masking threshold (shown as `<5`) |
 | `unknown_policy` | `"null"` | `"null"`: Unknown-like category labels become empty. `"level"`: kept as `Unknown`. |
@@ -109,18 +109,10 @@ Columns: `field, key, canonical`.
 - For `binary` fields the canonical value is `0` or `1`. For category fields it is the label.
 - Category variants with no synonym are merged to the most frequent variant, preferring a properly cased one.
 
-### `value_maps_approved.csv`
+### `value_maps_approved.csv` (removed)
 
-**NOTE:** This file is consulted **after the generic cleaning rules** (as part of the “approved‑map” stage). Each row represents a **human‑reviewed decision** and is logged (`approved_map` / `approved_null`). The release process requires all suggested mappings to be approved here.
+**NOTE:** This file has been removed. All value‑normalisation is now performed via `value_synonyms.csv`. The former approved‑mapping stage is no longer part of the pipeline. If you need to force a raw value to be treated as missing or to a specific canonical, add an entry to `value_synonyms.csv` mapping the raw value to `__NULL__` or the desired label.
 
-Columns: `field, raw_value, approved_canonical`.
-
-- Applies to `category` and `group_key` fields only.
-- Matching is exact on `raw_value` (whitespace-cleaned, case-sensitive). Each case variant needs its own row.
-- `approved_canonical` of `__NULL__` empties the cell (logged as `approved_null`). Any other text replaces the value (logged as `approved_map`).
-- An approved value beats a synonym, but sentinels and null tokens are still handled first.
-- Rows with a blank `approved_canonical` are ignored.
-- The file must exist. If you have no approvals yet, keep a file with just the header row.
 
 ## Cleaning rules
 
@@ -135,7 +127,7 @@ Each cell passes through a resolver chosen by field kind:
    - Out-of-range values, a year in an age/count field, decimals and free text are quarantined.
    - `no` or `none` in a count field becomes `0`.
    - Two-digit yob is expanded only if `two_digit_yob_to_19xx` is set.
-5. **category / group_key:** approved map, then year check, then synonym or variant merge. Multi-value cells (`;`, `|`, `,`) are flagged, not changed.
+5. **category / group_key:** year check, then synonym or variant merge. Multi-value cells (`;`, `|`, `,`) are flagged, not changed.
 6. **identifier, free_text, pipeline_text, derived:** trimmed only. `derived` fields are passed through untouched.
 
 Actions in the change log: `ok`, `normalize`, `convert`, `null`, `quarantine`, `flag`. `rule_legend.csv` lists every rule with its severity and remedy.
@@ -182,7 +174,7 @@ Case/control rule: control = `control == control_means_control` or `affection ==
 | all | `manifest_<script>.json` | Share-safe |
 
 - **Row references:** `row` is the 0-based row index. `source_line` is the line in the source CSV (`row + 2`, since the header is line 1). Join `analysis_flags.csv` on `row` only when `source_sha` matches.
-- **Manifests:** each records source hash, approved-map hash, rules hash (all `hygiene/*.py` plus the registry and synonyms files), script hash and settings. The approved map is hashed separately from the rules hash. In share-safe mode no source filename is recorded.
+- **Manifests:** each records source hash, rules hash (all `hygiene/*.py` plus the registry and synonyms files), script hash and settings. In share-safe mode no source filename is recorded.
 - **Checking a rebuild:** compare `cleaned_master_table.csv` with your last accepted copy. Also check that `approved_map` and `approved_null` in `cleaning_summary.json` (under `cells_changed_by_rule`) are non-zero.
 
 ## Share-safe mode
@@ -201,5 +193,5 @@ Set it to `False` for internal work only.
 - **Hidden values in report 01.** The `examples` column of `hygiene_issues.csv` and the Top 15 table are masked by count only. Values from `hide_values` fields (such as `center`) can appear. `value_map_suggestions.csv` and report section 4 also list `center` values. Treat all of 01's outputs as internal until this is filtered.
 - **Data dictionary conventions text.** The "changes" line names `field_registry.csv`, `value_synonyms.csv` and `config.py`, but not `value_maps_approved.csv`.
 - **Missing dedup flags.** If the source has no `is_representative` column, every row is excluded from the analysis set without a warning.
-- **Approved map lookup.** The match is exact and case-sensitive on the cleaned raw value, so a new case variant in the source will not be picked up until you add a row for it.
+- **Synonym lookup.** The match is case‑sensitive on the cleaned raw value. New case variants must be added to `value_synonyms.csv` to be recognised.
 

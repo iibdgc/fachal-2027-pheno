@@ -27,7 +27,7 @@ rows = []
 for p in PROV:
     e = ev.assign(source=raw[p].fillna("(blank)").reindex(ev.row).values)
     for (f, rule), g in e.groupby(["field", "rule"]):
-        if len(g) < 25:
+        if len(g) < CFG.issue_group_min:
             continue
         vc = g.source.value_counts()
         rows.append(dict(provenance=p, field=f, rule=rule, n=len(g), n_sources=len(vc), top_source=vc.index[0],
@@ -40,7 +40,7 @@ md += ["## 1. Issue concentration by source",
 # 2. rows with many quarantined fields + co-occurring field pairs
 q = log[log.action == "quarantine"]
 per_row = q.groupby("row")["field"].agg(lambda s: sorted(set(s)))
-multi = per_row[per_row.map(len) >= 3]
+multi = per_row[per_row.map(len) >= CFG.suspect_quarantine_min]
 pairs = Counter(p_ for fl in per_row for p_ in combinations(fl, 2))
 md += ["\n## 2. Fields quarantined together in the same row (top 15)\n",
        md_table(pd.DataFrame([dict(field_a=a, field_b=b, rows_both=fmt_n(n)) for (a, b), n in pairs.most_common(15)]))]
@@ -60,7 +60,7 @@ tw = two_digit_yob(raw)
 if tw.empty:
     md.append("None found.\n")
 else:
-    two = tw[tw >= 20]  # the window the cleaner would expand
+    two = tw[tw >= CFG.two_digit_yob_min]  # the window the cleaner would expand
     share = ""
     if "Cedars_mapping_source" in raw:
         src = raw.loc[tw.index, "Cedars_mapping_source"].fillna("(blank)").value_counts()
@@ -135,8 +135,8 @@ if "GMID" in raw:
         fr = pd.DataFrame({"pct_filled_no_gmid": (100 * nog.notna().mean()).round(1),
                            "pct_filled_others": (100 * raw.drop(nog.index).notna().mean()).round(1)})
         fr["diff"] = (fr["pct_filled_no_gmid"] - fr["pct_filled_others"]).round(1)
-        fr = fr[fr["diff"].abs() >= 20].sort_values("diff").rename_axis("field").reset_index()
-        md += ["### Fill-rate differences, no-GMID rows vs the rest (|diff| >= 20 points)\n", md_table(fr)]
+        fr = fr[fr["diff"].abs() >= CFG.fill_rate_diff_pct].sort_values("diff").rename_axis("field").reset_index()
+        md += [f"### Fill-rate differences, no-GMID rows vs the rest (|diff| >= {CFG.fill_rate_diff_pct} points)\n", md_table(fr)]
 
 # 6. raw samples behind the concentrated cross-field checks
 CHECK_COLS = {

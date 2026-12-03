@@ -30,7 +30,7 @@ def domain(sp, s):
         vc = s.value_counts()
         if CFG.share_safe and sp.hide_values:
             return f"{len(vc)} levels (hidden in share-safe mode)"
-        if len(vc) > 50:
+        if len(vc) > CFG.max_vocab_levels:
             return f"{len(vc)} levels (see controlled_vocabularies.csv)"
         shown = vc[vc >= CFG.k_share].index if CFG.share_safe else vc.index
         hid = len(vc) - len(shown)
@@ -90,7 +90,7 @@ CONV = {
     "identifiers": "GMID is the row key (unique where present). Other IDs may repeat (same person or sample in several cohorts); see duplicate_group_id / is_representative.",
     "row_quality": "Rows with exclude_column_shift in analysis_flags.csv have unreliable phenotype fields until the source mapping is fixed.",
     "changes": "Edit the rule files in rules/ (field_registry.csv, value_synonyms.csv, "
-    "value_maps_approved.csv, record_overrides.csv) or hygiene/config.py, regenerate "
+    "value_synonyms.csv, record_overrides.csv) or hygiene/config.py, regenerate "
     "this file, and bump the version.",
 }
 json.dump({"version": str(date.today()), "conventions": CONV,
