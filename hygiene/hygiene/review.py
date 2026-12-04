@@ -13,7 +13,7 @@ from .checks import two_digit_yob
 from .cleaning import GLOBAL_PLACEHOLDERS, UNKNOWN_LABELS
 from .config import CFG
 from .pipeline import code_sha, sha12
-from .util import fmt_n, md_table, highlight_todos
+from .util import fmt_n, highlight_todos, md_table
 
 KIND_PLAIN = {
     "identifier": "identifier",
@@ -186,12 +186,22 @@ def open_items(run) -> pd.DataFrame:
         "smoking",
     )
 
-    _surg = [k for k in ("surgery_yes_but_year_missing", "surgery_no_but_year_present",
-                         "surgery_before_diagnosis", "surgery_subtype_without_surgery")
-             if k in checks]
+    _surg = [
+        k
+        for k in (
+            "surgery_yes_but_year_missing",
+            "surgery_no_but_year_present",
+            "surgery_before_diagnosis",
+            "surgery_subtype_without_surgery",
+        )
+        if k in checks
+    ]
     s_chk = sum(int(checks[k]["mask"].sum()) for k in _surg)
-    surgery_ws_rows = int(pd.concat([checks[k]["mask"] for k in _surg], axis=1)
-                          .any(axis=1).sum()) if _surg else 0
+    surgery_ws_rows = (
+        int(pd.concat([checks[k]["mask"] for k in _surg], axis=1).any(axis=1).sum())
+        if _surg
+        else 0
+    )
     add(
         "6",
         "Surgery fields",
@@ -353,7 +363,6 @@ def open_items(run) -> pd.DataFrame:
     return pd.DataFrame(items)
 
 
-
 def merged_questions(run) -> pd.DataFrame:
     items = open_items(run)
     d = decision_log_df().reset_index()
@@ -426,6 +435,16 @@ def _hidden(sp) -> bool:
 
 
 def rulebook_md(run) -> str:
+    """Generate the Rulebook markdown.
+
+    This version lists:
+    * every global setting from `hygiene/config.py`
+    * magic‑number thresholds (rules/magic_number_thresholds.csv)
+    * manual overrides (rules/record_overrides.csv)
+    * a consolidated table of field‑specific policies (including the new `drop_column` flag)
+    * a note about value‑synonym mapping
+    * built‑in defaults (hard‑coded sentinel sets, numeric bounds, etc.)
+    """
     specs, approved = run.specs, run.approved
     L = [
         "# Rulebook — what rules are in effect",
@@ -434,7 +453,7 @@ def rulebook_md(run) -> str:
         "Every line on this page is a human decision recorded in the rule files; "
         "the pipeline only applies what is written here.",
         "",
-        "## Global policies (from `hygiene/config.py`)",
+        "## Global policies (from `hygiene/config.py` and `rules/magic_number_thresholds.csv`)",
         "",
         f"- Unknown-like labels (Unknown, Unspecified, unk...): "
         + (
@@ -470,6 +489,13 @@ def rulebook_md(run) -> str:
             if CFG.share_safe
             else "OFF — internal mode, nothing masked"
         ),
+        "",
+        "## Built‑in defaults (hard‑coded in the code)",
+        "",
+        "- Default sentinels (applied to all fields unless overridden): `-9, 99, 999, 9999, NA, N/A, na, unk, Unknown, ., un`.",
+        "- Kind‑specific sentinel sets (see `hygiene/registry.py`): e.g., `binary` adds `9, un, refused, refused or unknown, declined, not specified`.",
+        f"- Numeric bounds for `age` and `count` are taken from the `CFG` defaults (`age_max = {CFG.age_max}`, `count_max = {CFG.count_max}`) via `KIND_BOUNDS` in `registry.py`.",
+        "- Column‑shift detection uses a hard‑coded note in `hygiene/checks.py` and the threshold `CFG.shift_min_hits` (already listed under global policies).",
         "",
         "## Fields",
         "",
@@ -524,6 +550,193 @@ def rulebook_md(run) -> str:
                 L.append("Approved changes: " + (txt or ""))
         L.append("")
     return highlight_todos("\n".join(L))
+
+
+# ---------------------------------------------------------------------
+# New comprehensive Rulebook implementation (overrides previous one)
+# ---------------------------------------------------------------------
+
+
+def _rulebook_md_full(run) -> str:
+    """Generate an exhaustive Rulebook markdown.
+
+    This version lists:
+    * every global setting from `hygiene/config.py`
+    * magic‑number thresholds (rules/magic_number_thresholds.csv)
+    * manual overrides (rules/record_overrides.csv)
+    * a consolidated table of field‑specific policies (including the new `drop_column` flag)
+    * a note about value‑synonym mapping
+    * built‑in defaults (hard‑coded sentinel sets, numeric bounds, etc.)
+    """
+    specs, approved = run.specs, run.approved
+    from dataclasses import asdict
+
+    # 1️⃣ Global settings (alphabetical)
+    cfg_dict = asdict(CFG)
+    desc_map = {
+        "source_path": "Input table path (relative to repo root).",
+        "out_dir": "Output directory for all pipeline artefacts.",
+        "registry_path": "Path to field_registry.csv.",
+        "synonyms_path": "Path to value_synonyms.csv.",
+        "decision_log_path": "Path to decision_log.csv.",
+        "overrides_path": "Path to record_overrides.csv.",
+        "share_safe": "When True, masks low counts and hides IDs.",
+        "k_share": "Threshold below which counts are masked as <5.",
+        "max_vocab_levels": "Maximum number of categorical levels shown before truncating in the data dictionary.",
+        "heavy_unknown_threshold": "Number of unknown‑like binary fields that flags a row as 'heavy unknown'.",
+        "two_digit_yob_min": "Lower bound for treating two‑digit year of birth as 19xx window.",
+        "issue_group_min": "Minimum number of rows for an issue group to be reported in diagnostics.",
+        "suspect_quarantine_min": "Rows with >= this many quarantined fields are flagged as suspect shifted rows.",
+        "fill_rate_diff_pct": "Percent‑difference threshold for reporting fill‑rate differences.",
+        "concentration_pct": "Top‑source concentration proportion for 'concentrated' vs 'spread out' description.",
+        "shift_partial_min": "Lower bound for partial shift detection.",
+        "two_digit_yob_expand_confidence": "Confidence required to auto‑expand two‑digit YOB.",
+        "current_year": "Current year (derived from system date).",
+        "year_lo": "Earliest plausible year.",
+        "age_max": "Maximum plausible age.",
+        "count_max": "Maximum plausible count.",
+        "serial_lo": "Lower bound for Excel serial dates.",
+        "serial_hi": "Upper bound for Excel serial dates.",
+        "unknown_policy": "How unknown‑like labels are handled.",
+        "two_digit_yob_to_19xx": "Whether two‑digit YOB are auto‑expanded to 19xx.",
+        "diag_age_tol": "Slack (years) for diag_age vs diag_yr‑yob comparison.",
+        "control_means_control": "Value that indicates a control participant.",
+        "shift_min_hits": "Number of shift‑signature fields quarantined before marking a row as suspected shift.",
+        "exclude_no_gmid": "Whether rows without a GMID are excluded from the analysis set.",
+    }
+    L = [
+        "# Rulebook — what rules are in effect",
+        "",
+        f"Generated {date.today()} from `rules/` (rules hash `{code_sha()}`). "
+        "Every line on this page is a human decision recorded in the rule files; "
+        "the pipeline only applies what is written here.",
+        "",
+        "## Global policies (from `hygiene/config.py` and `rules/magic_number_thresholds.csv`)",
+        "",
+    ]
+    # Separate file‑path settings into their own subsection
+    file_path_keys = {
+        "source_path",
+        "out_dir",
+        "registry_path",
+        "synonyms_path",
+        "decision_log_path",
+        "overrides_path",
+    }
+    # File paths subsection
+    L.append("### File paths")
+    L.append("")
+    for key in sorted(cfg_dict.keys()):
+        if key not in file_path_keys:
+            continue
+        val = cfg_dict[key]
+        if hasattr(val, "as_posix"):
+            val = val.as_posix()
+        # Render paths as inline code; other values stay bold
+        if key in file_path_keys:
+            line = f"- **{key} =** `{val}`"
+        else:
+            line = f"- **{key} = {val}**"
+        if key in desc_map:
+            line += f" – {desc_map[key]}"
+        L.append(line)
+    # Other (non‑path) global policies
+    L.append("")
+    L.append("### Rules")
+    L.append("")
+    for key in sorted(cfg_dict.keys()):
+        if key in file_path_keys:
+            continue
+        val = cfg_dict[key]
+        if hasattr(val, "as_posix"):
+            val = val.as_posix()
+        # Render paths as inline code; other values stay bold
+        if key in file_path_keys:
+            line = f"- **{key} =** `{val}`"
+        else:
+            line = f"- **{key} = {val}**"
+        if key in desc_map:
+            line += f" – {desc_map[key]}"
+        L.append(line)
+    # 2️⃣ Magic‑number thresholds
+    magic_path = CFG.registry_path.parent / "magic_number_thresholds.csv"
+    if magic_path.is_file():
+        # Load magic‑number thresholds CSV and add any missing entries to global policies
+        magic_df = pd.read_csv(magic_path, dtype=str)
+        for _, row in magic_df.iterrows():
+            param = str(row.get("parameter", "")).replace("|", "\\|")
+            if param in cfg_dict:
+                continue
+            default = str(row.get("default", "")).replace("|", "\\|")
+            desc = str(row.get("description", "")).replace("|", "\\|")
+            L.append(f"- **{param} = {default}** – {desc}")
+        L.append("")
+        # Built‑in defaults merged into Other policies
+        L.extend([
+            "- Default sentinels (applied to all fields unless overridden): `-9, 99, 999, 9999, NA, N/A, na, unk, Unknown, ., un`.",
+            "- Kind‑specific sentinel sets (see `hygiene/registry.py`): e.g., `binary` adds `9, un, refused, refused or unknown, declined, not specified`.",
+            f"- Numeric bounds for `age` and `count` are taken from the `CFG` defaults (`age_max = {CFG.age_max}`, `count_max = {CFG.count_max}`) via `KIND_BOUNDS` in `registry.py`.",
+            "- Column‑shift detection uses a hard‑coded note in `hygiene/checks.py` and the threshold `CFG.shift_min_hits` (already listed under global policies).",
+            "",
+        ])
+        
+    # 3️⃣ Manual overrides
+    overrides_path = CFG.overrides_path
+    if overrides_path.is_file():
+        overrides_df = pd.read_csv(overrides_path, dtype=str)
+        L.append("### Manual value overrides (from `rules/record_overrides.csv`)")
+        L.append("")
+        if not overrides_df.empty:
+            L.append(overrides_df.to_markdown(index=False))
+        else:
+            L.append("_No overrides defined._")
+        L.append("")
+
+    # 5️⃣ Field‑specific policies table
+    L.append("## Field‑specific policies (from `rules/field_registry.csv`)")
+    L.append("")
+    header = "| Field | Kind | Flags | Sentinels | Placeholders | Owner | Description |"
+    separator = "|---|---|---|---|---|---|---|"
+    L.extend([header, separator])
+    for field_name in sorted(specs.keys()):
+        sp = specs[field_name]
+        flags = []
+        if sp.deferred:
+            flags.append("deferred")
+        if sp.hide_values:
+            flags.append("hide_values")
+        if sp.reject_year:
+            flags.append("reject_year")
+        if sp.shift_signature:
+            flags.append("shift_signature")
+        if getattr(sp, "drop", False):
+            flags.append("drop_column")
+        flags_str = ", ".join(sorted(flags)) if flags else ""
+        sentinels_str = ", ".join(sorted(sp.sentinels)) if sp.sentinels else ""
+        placeholders_str = ", ".join(sorted(sp.placeholders)) if sp.placeholders else ""
+        owner_str = sp.owner or ""
+        desc = sp.description or "**no description — needs clinical confirmation**"
+        if sp.synonyms:
+            # make the synonym mapping note more visually obvious using bold red text
+            desc = f"{desc} <span style='color:#d9534f;font-weight:bold;'>synonym mapping applied</span>"
+        desc = desc.replace("|", "\\|")
+        row = f"| {field_name} | {KIND_PLAIN.get(sp.kind, sp.kind)} | {flags_str} | {sentinels_str} | {placeholders_str} | {owner_str} | {desc} |"
+        L.append(row)
+    L.append("")
+    # 6️⃣ Value‑synonym mapping note
+    L.extend(
+        [
+            "**Value‑synonym mapping** – All raw‑to‑canonical transformations are performed according to `rules/value_synonyms.csv`.",
+            "Fields that have at least one synonym entry are flagged in the table above with the note “*synonym mapping applied*”.",
+            "For the full list of synonym mappings, see the CSV file directly.",
+            "",
+        ]
+    )
+    return highlight_todos("\n".join(L))
+
+
+# Override the original rulebook_md with the comprehensive version
+rulebook_md = _rulebook_md_full
 
 
 # ------------------------------------------------------ what changed
