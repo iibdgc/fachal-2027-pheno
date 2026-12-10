@@ -47,7 +47,11 @@ def _dis_behavior_hook(spec, s, approved):
             return None, rule, action
         # 1. Trim trailing periods.
         v = new.rstrip('.')
-        # 2. Case adjustments for A, B, L (upper) and p (lower).
+        # 2. Remove unwanted punctuation characters ; ( ) ? and .
+        v = re.sub(r"[;().?]", "", v)
+        # 2b. Remove the literal string "ou" (case‑insensitive).
+        v = re.sub(r"ou", "", v, flags=re.IGNORECASE)
+        # 3. Case adjustments for A, B, L (upper) and p (lower).
         def _case_fix(m):
             ch = m.group(0)
             if ch.lower() in {"a", "b", "l"}:
@@ -56,16 +60,16 @@ def _dis_behavior_hook(spec, s, approved):
                 return ch.lower()
             return ch
         v = re.sub(r"[ablp]", _case_fix, v, flags=re.IGNORECASE)
-        # 3. Convert commas to spaces (comma‑delimited → space‑delimited).
+        # 4. Convert commas to spaces (comma‑delimited → space‑delimited).
         v = re.sub(r"\s*,\s*", " ", v)
-        # 4. Ensure a space before any A, B, L, or p that is not at the start.
+        # 5. Remove stray B or L tokens that are not followed by an integer.
+        v = re.sub(r"(?i)[BL](?!\d)", "", v)
+        # 6. Trim '+' and '-' unless they directly follow a 'p' (case‑insensitive).
+        v = re.sub(r"(?<!p)[\+\-]", "", v, flags=re.IGNORECASE)
+        # 7. Ensure a space before any A, B, L, or p that is not at the start.
         v = re.sub(r"(?<!^)(?<!\s)([ABLp])", r" \1", v)
-        # 5. Trim periods and spaces that precede a semicolon.
-        v = re.sub(r"[\.\s]+;", ";", v)
-        # 6. Ensure a single space after semicolons (for readability).
-        v = re.sub(r";\s*", "; ", v)
-        # 7. Insert a space before a plus sign that follows a digit.
-        v = re.sub(r"(?<=\d)\+", " +", v)
+        # 8. Collapse any remaining multiple spaces into a single space delimiter.
+        v = re.sub(r"\s+", " ", v).strip()
         if v != new:
             extra_rule = "dis_behavior_syntax"
             extra_action = "normalize"
