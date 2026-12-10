@@ -53,4 +53,140 @@ dis_behavior,b2p (stricturing and perianal disease),B2p
 dis_behavior,b3p (penetrating and perianal disease),B3p
 dis_behavior,b2/b3,B2 B3
 dis_behavior,b2 b3,B2 B3
-
+investigator,Anna Latiano,Latiano
+investigator,Carl Anderson,Anderson
+investigator,Edouard Louis,Louis
+investigator,Graham Radford-Smith,Radford-Smith
+investigator,Jean-Paul Achkar,Achkar
+investigator,Jonas Halfvarson,Halfvarson
+investigator,Koldo Garcia,Garcia
+investigator,Limas Kupcinskas,Kupcinskas
+investigator,Phil Schumm,Schumm
+investigator,Subra Kugathasan,Kugathasan
+investigator,Uros Potocnik,Potocnik
+investigator,Toni Juli��,Julia
+center,UMiami,University of Miami
+center,U of C,University of Chicago
+center,MGH,Massachusetts General Hospital
+center,Toronto,University of Toronto
+center,Karolinska Institutet (PI Leif Torkvist),Karolinska Institutet
+center,Montreal,University of Montreal
+center,Pittsburgh,University of Pittsburgh
+center,"Crohn's & Colitis Foundation / SPARC IBD",CCF SPARC
+center,Fremantle_Lawrance,Fremantle
+center,Leuven,University Hospital Leuven
+race,"Spanish (Spain)",Spanish
+race_other,cauc,White
+race_other,caucas,White
+race_other,caucasian,White
+race_other,caucasiasian,White
+race_other,white,White
+race_other,black,Black/African American
+race_other,african american,Black/African American
+race_other,aa,Black/African American
+race_other,africanamerican,Black/African American
+race_other,asian,Asian
+race_other,asian (japan),Asian
+race_other,asian japan,Asian
+race_other,asian (philippines),Asian
+race_other,asian philippines,Asian
+race_other,asian (philippino),Asian
+race_other,asian philippino,Asian
+race_other,south asian,Asian
+race_other,s. asian,Asian
+race_other,indian,Asian
+race_other,pakistani,Pakistani
+race_other,indonesian,Asian
+race_other,filipino,Asian
+race_other,japanese,Asian
+race_other,asian-caucasian,Asian
+race_other,hispanic,Hispanic
+race_other,hisp,Hispanic
+race_other,latino,Hispanic
+race_other,latina,Hispanic
+race_other,american indian,Native American
+race_other,native american,Native American
+race_other,nat.am,Native American
+race_other,alaska native,Native American
+race_other,pacific islander,Pacific Islander
+race_other,native hawaiian,Pacific Islander
+race_other,hawaiian,Pacific Islander
+race_other,middle eastern,Middle Eastern
+race_other,arab,Middle Eastern
+race_other,arabic,Middle Eastern
+race_other,iranian,Middle Eastern
+race_other,syrian,Middle Eastern
+race_other,iraqi,Middle Eastern
+race_other,persian,Middle Eastern
+race_other,jewish,Jewish
+race_other,jew,Jewish
+race_other,jewish dad,Jewish
+race_other,jewish mom,Jewish
+race_other,jewish fathers side,Jewish
+race_other,jewish moms side,Jewish
+race_other,bi-racial,Mixed
+race_other,mixed race,Mixed
+race_other,mixed descent,Mixed
+race_other,mixed,Mixed
+race_other,adopted,Adopted
+race_other,unknown,Other
+race_other,other,Other
+race_other,not defined,Other
+race_other,unspecified,Other
+race_other,Caucasiasian,White
+race_other,Cauca,White
+race_other,Caucasian,White
+race_other,Cau,White
+race_other,cau,White
+race_other,Indialaska,Indian Alaska
+race_other,His,Hispanic
+race_other,Hisp,Hispanic
+race_other,Morrocan,Moroccan
+race_other,ashkenazi jew mom side,Jewish
+race_other,jewish dad,Jewish
+race_other,jewish dads side,Jewish
+race_other,jewish dad's side,Jewish
+race_other,jewish mom,Jewish
+race_other,jewish moms side,Jewish
+race_other,jewish mom's side,Jewish
+race_other,jewish fathers side,Jewish
+race_other,jewish mothers side,Jewish
+race_other,jewish type,Jewish
+race_other,asian mixed,Asian
+race_other,asian‑mixed,Asian
+race_other,native pacific islander,Pacific Islander
+race_other,south asian,Asian
+race_other,korean,Asian
+race_other,s. korean,Asian
+race_other,asian‑indian,Asian
+race_other,asian indian,Asian
+race_other,southeast asian‑indian,Asian
+race_other,mixed native american,Mixed Native American
+race_other,am,Native American
+race_other,moroccan,Moroccan
+race_other,Philippines,Filipino
+race_other,Philippino,Filipino
+race_other,Phillippino,Filipino
+race_other,Puerto Rico,Puerto Rican
+race_other,"Specific Race, India",Indian
+race_other,"Specific Race, India",Indian
+race_other,North Native American,Native American
+race_other,North-American Asian,Asian
+race_other,N.Amn. Asian,Asian
+race_other,Middle East,Middle Eastern
+race_other,Latin - Brazil,Brazilian
+race_other,Latin- Brazil,Brazilian
+race_other,India,Indian
+race_other,Indian From India,Indian
+race_other,Indian India,Indian
+race_other,"Hispanic, Latino", Hispanic
+race_other,China, Chinese
+race_other,Cuba Ancestry,Cuban
+race_other,Middlle Eastern,Middle Eastern
+race_other,Mixed. Jamaican,Mixed Jamaican
+race_other,Half,1/2
+race_other,Aa,Black/African American
+race_other,Nat.Am, Native American
+race_other,Pakistan,Pakistani
+race_other,Pakastani,Pakistani
+race_other,Southeast Asian,Asian

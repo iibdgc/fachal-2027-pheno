@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 import pandas as pd
 
 from .config import CFG
+from .util import norm_key
 
 KINDS = {"identifier", "group_key", "category", "binary", "bool_text", "pipeline_text",
          "year", "age", "count", "free_text", "derived"}
@@ -66,7 +67,9 @@ def load_synonyms(path=None) -> dict:
     s = pd.read_csv(path or CFG.synonyms_path, dtype=str, keep_default_na=False)
     out: dict = {}
     for r in s.itertuples():
-        out.setdefault(r.field, {})[r.key.strip()] = r.canonical.strip()
+        # Normalise the raw key using the same routine applied during cleaning.
+        cleaned_key = norm_key(r.key)
+        out.setdefault(r.field, {})[cleaned_key] = r.canonical.strip()
     return out
 
 

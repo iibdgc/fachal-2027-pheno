@@ -11,7 +11,7 @@ Cedars_orig_sample_id,identifier,direct_identifier,,,,,
 Cedars_center_sample_id,identifier,direct_identifier,,,,,
 batch,group_key,,,,,,Processing/sequencing batch (administrative)
 investigator,group_key,sensitive_clinical,hide_values,,,,Responsible investigator (administrative)
-investigator_old,group_key,,hide_values,,,,
+investigator_old,group_key,,drop_column,,,,
 Cedars_mapping_source,group_key,,hide_values,,,,
 flag,group_key,,,,,,Release/version tag (consider renaming to release_version)
 race_other,free_text,sensitive_clinical,hide_values,,,,Free-text race/ancestry detail

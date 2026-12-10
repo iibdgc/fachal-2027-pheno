@@ -12,6 +12,201 @@ from .config import CFG
 from .registry import FieldSpec
 from .util import INT_RE, is_compound, norm_key, ws_clean
 
+# ---------------------------------------------------------------------------
+# Field‑specific hooks registry
+# ---------------------------------------------------------------------------
+# Map a field name to a custom resolver factory. The factory receives the
+# ``FieldSpec`` for the field, the column ``Series`` (for any frequency‑based
+# logic) and the approved‑mapping dict, and returns a ``(resolver, rows)`` pair
+# compatible with the existing ``make_resolver`` contract.
+#
+# New field‑specific rules should be added here without touching the generic
+# resolver logic.
+FIELD_HOOKS: dict[str, callable] = {}
+
+def _dis_behavior_hook(spec, s, approved):
+    """Resolver for the ``dis_behavior`` field.
+
+    It first applies the standard *category* resolver (synonym merging,
+    unknown handling, etc.) and then enforces three additional syntactic
+    rules:
+
+    1. Trim trailing periods.
+    2. Upper‑case any ``A``, ``B`` or ``L`` characters; lower‑case ``p``.
+    3. Ensure a space follows commas and semicolons.
+
+    The extra transformation reports the rule name ``dis_behavior_syntax``
+    when it changes the value.
+    """
+    # Use the existing category resolver for the bulk of the work.
+    base_resolver, rows = category_resolver(spec, s, approved)
+
+    def resolver(raw):
+        new, rule, action = base_resolver(raw)
+        if new is None:
+            return None, rule, action
+        # 1. Trim trailing periods.
+        v = new.rstrip('.')
+        # 2. Case adjustments for A, B, L (upper) and p (lower).
+        def _case_fix(m):
+            ch = m.group(0)
+            if ch.lower() in {"a", "b", "l"}:
+                return ch.upper()
+            if ch.lower() == "p":
+                return ch.lower()
+            return ch
+        v = re.sub(r"[ablp]", _case_fix, v, flags=re.IGNORECASE)
+        # 3. Convert commas to spaces (comma‑delimited → space‑delimited).
+        v = re.sub(r"\s*,\s*", " ", v)
+        # 4. Ensure a space before any A, B, L, or p that is not at the start.
+        v = re.sub(r"(?<!^)(?<!\s)([ABLp])", r" \1", v)
+        # 5. Trim periods and spaces that precede a semicolon.
+        v = re.sub(r"[\.\s]+;", ";", v)
+        # 6. Ensure a single space after semicolons (for readability).
+        v = re.sub(r";\s*", "; ", v)
+        # 7. Insert a space before a plus sign that follows a digit.
+        v = re.sub(r"(?<=\d)\+", " +", v)
+        if v != new:
+            extra_rule = "dis_behavior_syntax"
+            extra_action = "normalize"
+            final_rule = rule if rule != "ok" else extra_rule
+            final_action = action if action != "ok" else extra_action
+            return v, final_rule, final_action
+        return new, rule, action
+
+    return resolver, rows
+
+# Register the hook.
+FIELD_HOOKS["dis_behavior"] = _dis_behavior_hook
+
+
+
+# ---------------------------------------------------------------------------
+# race_other field‑specific hook
+# ---------------------------------------------------------------------------
+
+def _race_other_hook(spec, s, approved):
+    """Resolver for the ``race_other`` field.
+
+    This hook implements a lightweight, syntax‑focused harmonisation:
+    1️⃣ Collapse whitespace (via ``ws_clean``).
+    2️⃣ Convert decimal or percent weights to ``n/d`` fractions (e.g. ``0.5`` → ``1/2``, ``25%`` → ``1/4``).
+    3️⃣ Split on any of `, ; : / &` or the word ``and`` (case‑insensitive).
+    4️⃣ Move any detected fraction to the front of its component.
+    5️⃣ Apply per‑token synonym mappings from ``rules/value_synonyms.csv``.
+    6️⃣ Sort components by fraction (largest first) then alphabetically.
+    7️⃣ **No validation** on the sum of fractions – rows may contain any combination of weighted and unweighted descriptors.
+    8️⃣ Return a Title‑cased, comma‑space‑joined string.
+    """
+    # Use the generic category resolver for sentinel/placeholder handling etc.
+    base_resolver, rows = category_resolver(spec, s, approved)
+
+    def resolver(raw):
+        # Run the generic resolver first; if it decides to null/quarantine, keep that.
+        new, rule, action = base_resolver(raw)
+        if new is None:
+            return None, rule, action
+
+        # -------------------------------------------------- Step 1: clean whitespace, strip stray quotes, separate attached numbers, and tidy parentheses
+        v = ws_clean(new)
+        # Remove stray quotes and surrounding punctuation
+        v = v.replace('"', '').replace("'", '')
+        v = v.strip('"\'.,;: ')
+        # Insert spaces between digits and letters (e.g., "2Asian" → "2 Asian", "Asian2" → "Asian 2")
+        v = re.sub(r"(?<=\d)(?=[A-Za-z])", " ", v)
+        v = re.sub(r"(?<=[A-Za-z])(?=\d)", " ", v)
+        # Collapse any multiple spaces
+        v = re.sub(r"\s+", " ", v).strip()
+        # Remove parentheses that only enclose a fraction, e.g., "(1/4)" → "1/4"
+        v = re.sub(r"\(\s*(\d+/\d+)\s*\)", r"\1", v)
+        # Drop any stray parentheses left over
+        v = v.replace('(', '').replace(')', '')
+
+        # -------------------------------------------------- Step 2: bring decimal/percent weights to fraction form
+        from fractions import Fraction
+        def to_fraction(num_str: str) -> str:
+            if num_str.endswith('%'):
+                num = float(num_str.rstrip('%')) / 100.0
+            else:
+                num = float(num_str)
+            frac = Fraction(num).limit_denominator(100)
+            return f"{frac.numerator}/{frac.denominator}"
+        # Replace percentages and decimals that appear as separate tokens.
+        # Replace only decimals (containing a dot) or percentages (ending with %).
+        # This avoids turning a bare integer like "1" into "1/1".
+        v = re.sub(r"(?<!\d)(\d*\.\d+%?|\d+%)(?=\s|$)", lambda m: to_fraction(m.group(1)), v)
+
+        # -------------------------------------------------- Step 3: split into components
+        # Split on delimiters but keep slashes that are part of fractions (digit/ digit)
+        comps = re.split(r"[,:;\&]|(?<!\d)/(?!\d)|\band\b", v, flags=re.I)
+        cleaned_comps = []
+        fractions = []
+        for comp in comps:
+            comp = comp.strip()
+            if not comp:
+                continue
+            # -------------------------------------------------- Step 4: handle multiple fraction‑descriptor pairs in one component
+            # Find all "fraction descriptor" occurrences (e.g., "1/2 Cauc 1/2 Hisp")
+            pairs = re.findall(r"(\d+/\d+)\s*([^\d/]+?)(?=\s*\d+/\d+|$)", comp)
+            if pairs:
+                for frac, desc in pairs:
+                    desc = desc.strip().replace('(', '').replace(')', '')
+                    cleaned = f"{frac} {desc}".strip()
+                    cleaned_comps.append(cleaned)
+                    fractions.append(frac)
+                continue
+            # -------------------------------------------------- Step 4: bring fraction to the front if present (single case)
+            frac_match = re.search(r"(\d+/\d+)", comp)
+            if frac_match:
+                frac = frac_match.group(1)
+                desc = re.sub(r"\d+/\d+", "", comp).strip().replace('(', '').replace(')', '')
+                cleaned = f"{frac} {desc}".strip()
+                cleaned_comps.append(cleaned)
+                fractions.append(frac)
+            else:
+                cleaned_comps.append(comp)
+
+        # -------------------------------------------------- Step 5: per‑token synonym mapping (including stray parenthesis cleanup)
+        final_comps = []
+        for comp in cleaned_comps:
+            parts = comp.split(maxsplit=1)
+            if len(parts) == 2:
+                frac, desc = parts
+                desc_key = norm_key(desc)
+                desc_canonical = spec.synonyms.get(desc_key, desc)
+                final_comps.append(f"{frac} {desc_canonical}".strip())
+            else:
+                final_comps.append(comp)
+
+        # -------------------------------------------------- Step 5b: clean any stray parentheses around fractions in final components
+        final_comps = [re.sub(r'\(\s*(\d+/\d+)\s*\)', r'\1', comp) for comp in final_comps]
+        final_comps = [comp.replace('(','').replace(')','') for comp in final_comps]
+
+        # -------------------------------------------------- Step 6: sort components by fraction then alphabetically
+        def frac_value(f: str) -> float:
+            if '/' in f:
+                num, den = map(int, f.split('/') )
+                return num / den
+            return 0.0
+        def sort_key(comp: str):
+            parts = comp.split(maxsplit=1)
+            if len(parts) == 2:
+                frac, desc = parts
+                return (-frac_value(frac), desc.lower())
+            return (float('inf'), comp.lower())
+        final_comps.sort(key=sort_key)
+
+        # -------------------------------------------------- Assemble final string (Title Case)
+        out = ", ".join(final_comps).title()
+
+        final_rule = rule if rule != "ok" else "race_other_normalized"
+        return out, final_rule, "normalize"
+
+    return resolver, rows
+
+# Register the hook.
+FIELD_HOOKS["race_other"] = _race_other_hook
+
 EXCEL_EPOCH = pd.Timestamp("1899-12-30")
 TWO_DIGIT_FIELD = "yob"
 NULL_TOKENS = {
@@ -153,6 +348,8 @@ RULES = {
         "Two-digit year of birth",
         "Expanded to 19xx",
     ),
+    "dis_behavior_syntax": ("low", "dis_behavior field syntax", "Normalized"),
+    "race_other_normalized": ("info", "race_other normalized", "Applied"),
 }
 LOG_COLS = [
     "row",
@@ -404,6 +601,9 @@ def numeric_resolver(spec):
 
 
 def make_resolver(spec, s, approved):
+    # Check for a field‑specific hook before falling back to the generic logic.
+    if spec.name in FIELD_HOOKS:
+        return FIELD_HOOKS[spec.name](spec, s, approved)
     if spec.kind in ("category", "group_key"):
         return category_resolver(spec, s, approved)
     if spec.kind == "binary":
