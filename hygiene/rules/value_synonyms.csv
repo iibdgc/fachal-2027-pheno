@@ -53,6 +53,7 @@ dis_behavior,b2p (stricturing and perianal disease),B2p
 dis_behavior,b3p (penetrating and perianal disease),B3p
 dis_behavior,b2/b3,B2 B3
 dis_behavior,b2 b3,B2 B3
+dis_behavior,B3200,B3
 investigator,Anna Latiano,Latiano
 investigator,Carl Anderson,Anderson
 investigator,Edouard Louis,Louis

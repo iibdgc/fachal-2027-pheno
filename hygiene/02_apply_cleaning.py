@@ -44,6 +44,12 @@ af.to_csv(out("review", "analysis_flags.csv"), index_label="row")
 
 clean.to_csv(out("review", "cleaned_master_table.csv"), index=False)
 
+# --------------------------------------------------
+# NOTE: Cross‑field consistency adjustments for dis_behavior have been
+# omitted from this stage. All trimming and token removal is now handled
+# directly in the dis_behavior hook. The cleaning pipeline proceeds
+# without the additional cross‑field logic.
+
 _, log2, _ = clean_table(
     clean, specs, run.approved
 )  # keep the top import: from hygiene.cleaning import clean_table

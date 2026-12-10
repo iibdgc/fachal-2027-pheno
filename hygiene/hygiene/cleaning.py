@@ -48,7 +48,7 @@ def _dis_behavior_hook(spec, s, approved):
         # 1. Trim trailing periods.
         v = new.rstrip('.')
         # 2. Remove unwanted punctuation characters ; ( ) ? and .
-        v = re.sub(r"[;().?]", "", v)
+        v = re.sub(r"[;().?:/]", "", v)
         # 2b. Remove the literal string "ou" (case‑insensitive).
         v = re.sub(r"ou", "", v, flags=re.IGNORECASE)
         # 3. Case adjustments for A, B, L (upper) and p (lower).
@@ -70,8 +70,107 @@ def _dis_behavior_hook(spec, s, approved):
         v = re.sub(r"(?<!^)(?<!\s)([ABLp])", r" \1", v)
         # 8. Collapse any remaining multiple spaces into a single space delimiter.
         v = re.sub(r"\s+", " ", v).strip()
+        # -------------------------------------------------- 9. Deduplicate according to the temporary decision‑tree
+        # Split into tokens (already space‑delimited).
+        tokens = v.split()
+        # Apply per‑token synonyms for dis_behavior (handles cases where a token like B3200 appears inside a composite string)
+        # norm_key is used for case‑insensitive matching.
+        tokens = [spec.synonyms.get(norm_key(tok), tok) for tok in tokens]
+        # Containers for best candidates.
+        best_B = None  # (token, int)
+        best_A = None  # (token, int) – optional, kept for completeness
+        best_p = None  # (token, sign) where sign is '' or '+' or '-'
+        L_candidates = []  # list of (token, int)
+        others = []  # any token that does not match the four patterns – keep for later.
+
+        B_pat = re.compile(r"^B(\d+)$", re.I)
+        L_pat = re.compile(r"^L(\d+)$", re.I)
+        P_pat = re.compile(r"^p([+-]?)$", re.I)
+        A_pat = re.compile(r"^A(\d+)$", re.I)
+
+        for tok in tokens:
+            m = B_pat.match(tok)
+            if m:
+                val = int(m.group(1))
+                if best_B is None or val > best_B[1]:
+                    best_B = (tok, val)
+                continue
+            m = L_pat.match(tok)
+            if m:
+                val = int(m.group(1))
+                L_candidates.append((tok, val))
+                continue
+            m = P_pat.match(tok)
+            if m:
+                sign = m.group(1)  # '' , '+' , '-' or '0'
+                # Normalize p token according to new rules
+                if sign == "":
+                    # no sign – add '+'
+                    tok = "p+"
+                    sign = "+"
+                elif sign == "0":
+                    # replace trailing 0 with '-'
+                    tok = "p-"
+                    sign = "-"
+                # Prefer the token that has a '+' sign.
+                if best_p is None:
+                    best_p = (tok, sign)
+                elif sign == '+' and best_p[1] != '+':
+                    best_p = (tok, sign)
+                # If no '+' encountered, the first plain "p" (or "p-") stays.
+                continue
+            m = A_pat.match(tok)
+            if m:
+                val = int(m.group(1))
+                if best_A is None or val > best_A[1]:
+                    best_A = (tok, val)
+                continue
+            # Anything else – preserve order but move to the end later.
+            others.append(tok)
+
+        # Resolve L values according to the rule description.
+        L_final = []
+        # Keep all L4 tokens.
+        L4_tokens = [t for t, v in L_candidates if v == 4]
+        L_final.extend(L4_tokens)
+        # Among L1‑L3 keep the highest integer (if any exist).
+        L_1_3 = [(t, v) for t, v in L_candidates if 1 <= v <= 3]
+        if L_1_3:
+            best_L_1_3 = max(L_1_3, key=lambda x: x[1])
+            L_final.append(best_L_1_3[0])
+        # Remove possible duplicates (e.g., if L4 also happened to be the highest among 1‑3).
+        L_final = list(dict.fromkeys(L_final))
+
+        # Assemble final token list respecting the required order: A, L, B, p, then others.
+        final_tokens = []
+        if best_A:
+            final_tokens.append(best_A[0])
+        final_tokens.extend(L_final)
+        if best_B:
+            final_tokens.append(best_B[0])
+        if best_p:
+            final_tokens.append(best_p[0])
+        # Append any non‑standard tokens at the end, preserving their original order.
+        final_tokens.extend(others)
+
+        # --------------------------------------------------
+        # Additional trimming: remove any A, L, or p tokens (including their numeric suffixes)
+        # and nullify simple numeric values or the string "No".
+        # Tokens are case‑insensitive.
+        filtered = []
+        for t in final_tokens:
+            # Drop tokens that start with A, L, or p (e.g., A2, L3, p+, p-)
+            if re.match(r'^[ALP]', t, re.I):
+                continue
+            # Drop tokens that are exactly 0‑4 or "No"
+            if t.isdigit() and t in {"0", "1", "2", "3", "4"}:
+                continue
+            if t.lower() == "no":
+                continue
+            filtered.append(t)
+        v = " ".join(filtered)
         if v != new:
-            extra_rule = "dis_behavior_syntax"
+            extra_rule = "dis_behavior_dedup"
             extra_action = "normalize"
             final_rule = rule if rule != "ok" else extra_rule
             final_action = action if action != "ok" else extra_action
@@ -353,6 +452,8 @@ RULES = {
         "Expanded to 19xx",
     ),
     "dis_behavior_syntax": ("low", "dis_behavior field syntax", "Normalized"),
+    "dis_behavior_dedup": ("low", "dis_behavior deduplication", "Normalized"),
+    "dis_behavior_consistency": ("low", "dis_behavior consistency enforcement", "Normalized"),
     "race_other_normalized": ("info", "race_other normalized", "Applied"),
 }
 LOG_COLS = [
