@@ -1,0 +1,481 @@
+{
+  "schema": "International IBD Genetics Consortium Core Sub-Phenotype Submission",
+  "revision": "1.1",
+  "lastUpdated": "2019-01-15",
+  "contact": "pschumm@uchicago.edu",
+  "fileFormat": {
+    "preferred": "tab-delimited ASCII (UTF-8 encoding)",
+    "alternative": "Excel",
+    "headerRow": "first row contains column names",
+    "excelNote": "special formatting (bold, color, highlighting) is ignored",
+    "missingValues": "leave cell empty for both string and numeric fields; do not use zeros, periods, or other characters",
+    "yearFormat": "4-digit integers (century included)",
+    "stringQuoting": "do not enclose string values in quotes",
+    "multiDiseaseFiles": "CD, UC and IC data may share one file (or separate files); leave inapplicable fields blank"
+  },
+  "notInitiallyRequired": [
+    "smoking_start",
+    "smoking_stop",
+    "nocigar_day",
+    "operation_ad",
+    "oralster_diag",
+    "ivster_diag",
+    "atnfcyclo_diag",
+    "atnfcyclo_ind",
+    "immuno_diag"
+  ],
+  "sections": [
+    {
+      "name": "All Subjects",
+      "subsections": [
+        {
+          "name": "Identifying Information",
+          "fields": [
+            {
+              "name": "orig_sample_id",
+              "description": "Sample ID supplied with genotype data",
+              "type": "string",
+              "required": true,
+              "validation": "Must be identical to corresponding value in the sample list provided"
+            },
+            {
+              "name": "center",
+              "description": "Name of center supplying sample",
+              "type": "string",
+              "required": true,
+              "validation": "Must use a consistent designation within the submission (samples from the same center must have identical values)"
+            },
+            {
+              "name": "center_sample_id",
+              "description": "Sample ID provided by the supplying center",
+              "type": "string",
+              "required": "conditional",
+              "validation": "Required if and only if different from orig_sample_id"
+            }
+          ]
+        },
+        {
+          "name": "Affection Status, Disease Type and Basic Demographics",
+          "fields": [
+            {
+              "name": "sex",
+              "type": "string",
+              "enum": ["Male", "Female", "Unknown"],
+              "required": true
+            },
+            {
+              "name": "yob",
+              "description": "Year of birth",
+              "type": "integer",
+              "minimum": 1900,
+              "required": true,
+              "note": "Required field; leaving blank indicates it was not collected and/or cannot be retrieved"
+            },
+            {
+              "name": "affection",
+              "description": "IBD affection status",
+              "type": "string",
+              "enum": ["Unaffected", "Affected", "Unknown"],
+              "required": true
+            },
+            {
+              "name": "diag",
+              "description": "Disease type",
+              "type": "string",
+              "enum": [
+                "Crohn's Disease",
+                "Ulcerative Colitis",
+                "Indeterminate",
+                "Unknown"
+              ],
+              "required": "conditional",
+              "validation": "Required if affection equals \"Affected\"; otherwise must be left blank"
+            },
+            {
+              "name": "control",
+              "description": "Indicator for unrelated, healthy controls (1 for controls, 0 otherwise)",
+              "type": "numeric",
+              "enum": [0, 1],
+              "required": true,
+              "note": "Those designated as controls should have no family history of IBD"
+            },
+            {
+              "name": "race",
+              "type": "string",
+              "enum": [
+                "American Indian/Alaskan Native",
+                "East-Asian",
+                "South-Asian",
+                "Asian (Unspecified)",
+                "Black/African American",
+                "Middle-Eastern",
+                "Native Hawaiian/Pacific Islander",
+                "Other",
+                "Unknown",
+                "White"
+              ],
+              "required": true
+            },
+            {
+              "name": "race_other",
+              "description": "Other race (specify)",
+              "type": "string",
+              "maxLength": 80,
+              "required": "conditional",
+              "validation": "Required if race equals \"Other\"; otherwise must be blank"
+            },
+            {
+              "name": "hispanic",
+              "type": "string",
+              "enum": ["Yes", "No", "Unknown"],
+              "required": true
+            },
+            {
+              "name": "jewish",
+              "description": "Jewish ethnicity",
+              "type": "string",
+              "enum": ["Yes", "No", "Unknown"],
+              "required": true,
+              "note": "Ideally determined by grandparent status (two or more Jewish grandparents = \"Yes\"); self-report acceptable if grandparent information is unavailable"
+            }
+          ]
+        },
+        {
+          "name": "Smoking History",
+          "fields": [
+            {
+              "name": "smoking",
+              "description": "Smoking status at diagnosis/ascertainment (within the three months immediately prior)",
+              "type": "string",
+              "enumByAffection": {
+                "Affected": ["Yes", "Ex-smoker", "No", "Unknown"],
+                "Unaffected": [
+                  "Current smoker",
+                  "Ex-smoker",
+                  "Non-smoker",
+                  "Unknown"
+                ]
+              },
+              "required": true,
+              "note": "For affected subjects this reflects smoking at diagnosis of IBD; for unaffected subjects at time of ascertainment. Possible values differ between the two cases."
+            },
+            {
+              "name": "smoking_start",
+              "description": "Year started smoking",
+              "type": "integer",
+              "minimum": 1900,
+              "required": false,
+              "notInitiallyRequired": true,
+              "validation": "Allowed only if smoking equals \"Yes\", \"Current smoker\" or \"Ex-smoker\"; must be >= yob; for affected subjects must be <= diag_yr"
+            },
+            {
+              "name": "smoking_stop",
+              "description": "Year stopped smoking",
+              "type": "integer",
+              "minimum": 1900,
+              "required": false,
+              "notInitiallyRequired": true,
+              "validation": "Allowed only if smoking equals \"Ex-smoker\"; must be >= smoking_start; must be >= yob; for affected subjects must be <= diag_yr"
+            },
+            {
+              "name": "nocigar_day",
+              "description": "Average number of cigarettes smoked per day",
+              "type": "integer",
+              "minimum": 0,
+              "required": false,
+              "notInitiallyRequired": true,
+              "validation": "Allowed only if smoking equals \"Yes\", \"Current smoker\" or \"Ex-smoker\""
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Affected Subjects Only",
+      "subsections": [
+        {
+          "name": "Diagnostic Information",
+          "fields": [
+            {
+              "name": "diag_yr",
+              "description": "Year of diagnosis",
+              "type": "integer",
+              "minimum": 1900,
+              "required": true,
+              "validation": "Must be >= yob and <= review_yr",
+              "note": "Required field; leaving blank indicates it was not collected and/or cannot be retrieved"
+            },
+            {
+              "name": "diag_age",
+              "description": "Age at diagnosis",
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 99,
+              "required": false,
+              "note": "Alternative field for cases where year of diagnosis is unavailable; otherwise must be left blank"
+            },
+            {
+              "name": "review_yr",
+              "description": "Year in which the subject's phenotype data were last updated",
+              "type": "integer",
+              "minimum": 1900,
+              "required": true,
+              "validation": "Must be >= both yob and diag_yr",
+              "note": "Required field; leaving blank indicates it was not collected and/or cannot be retrieved"
+            },
+            {
+              "name": "family_history",
+              "description": "Family history of IBD in first or second degree relatives",
+              "type": "string",
+              "enum": ["Yes", "No", "Unknown"],
+              "required": true
+            },
+            {
+              "name": "family_type",
+              "description": "Family type",
+              "type": "string",
+              "enum": ["CD", "UC", "Mixed", "Unknown"],
+              "required": "conditional",
+              "validation": "Required when family_history equals \"Yes\"; otherwise must be left blank"
+            }
+          ]
+        },
+        {
+          "name": "Extra-Intestinal Manifestations",
+          "fields": [
+            {
+              "name": "liver_psc",
+              "description": "Primary sclerosing cholangitis",
+              "type": "string",
+              "enum": ["Yes", "No", "Unknown"],
+              "required": true
+            },
+            {
+              "name": "joint_as",
+              "description": "Ankylosing spondylitis",
+              "type": "string",
+              "enum": ["Yes", "No", "Unknown"],
+              "required": true
+            }
+          ]
+        },
+        {
+          "name": "Disease Treatment",
+          "fields": [
+            {
+              "name": "oralster_diag",
+              "description": "Ever received oral steroids (for treatment of IBD)?",
+              "type": "string",
+              "enum": ["Yes", "No", "Unknown"],
+              "required": true,
+              "notInitiallyRequired": true
+            },
+            {
+              "name": "ivster_diag",
+              "description": "Ever received IV steroids (for treatment of IBD)?",
+              "type": "string",
+              "enum": ["Yes", "No", "Unknown"],
+              "required": true,
+              "notInitiallyRequired": true
+            },
+            {
+              "name": "atnfcyclo_diag",
+              "description": "Ever received anti-TNF or cyclosporine (for treatment of IBD)?",
+              "type": "string",
+              "enum": ["Yes", "No", "Unknown"],
+              "required": true,
+              "notInitiallyRequired": true
+            },
+            {
+              "name": "atnfcyclo_ind",
+              "description": "If received anti-TNF or cyclosporine, was this for treatment of an acute flare, chronic refractory IBD, or both?",
+              "type": "string",
+              "enum": [
+                "Acute flare",
+                "Chronic refractory IBD",
+                "Both",
+                "Unknown"
+              ],
+              "required": "conditional",
+              "notInitiallyRequired": true,
+              "validation": "Required when atnfcyclo_diag equals \"Yes\"; otherwise must be left blank"
+            },
+            {
+              "name": "immuno_diag",
+              "description": "Ever received other immunomodulatory drugs (for treatment of IBD)?",
+              "type": "string",
+              "enum": ["Yes", "No", "Unknown"],
+              "required": true,
+              "notInitiallyRequired": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Crohn's Disease Only",
+      "subsections": [
+        {
+          "name": "Macroscopic Disease Location",
+          "fields": [
+            {
+              "name": "dis_loc_gi",
+              "description": "Disease location: Upper GI",
+              "type": "string",
+              "enum": ["Yes", "No", "Unknown"],
+              "required": true
+            },
+            {
+              "name": "dis_loc_jejunal",
+              "description": "Disease location: Jejunum",
+              "type": "string",
+              "enum": ["Yes", "No", "Unknown"],
+              "required": true
+            },
+            {
+              "name": "dis_loc_ileal",
+              "description": "Disease location: Ileum",
+              "type": "string",
+              "enum": ["Yes", "No", "Unknown"],
+              "required": true
+            },
+            {
+              "name": "dis_loc_colorectal",
+              "description": "Disease location: Colorectal",
+              "type": "string",
+              "enum": ["Yes", "No", "Unknown"],
+              "required": true
+            },
+            {
+              "name": "dis_loc_perianal",
+              "description": "Disease location: Perianal/Perineal",
+              "type": "string",
+              "enum": ["Yes", "No", "Unknown"],
+              "required": true
+            },
+            {
+              "name": "dis_behavior",
+              "description": "CD disease behavior",
+              "type": "string",
+              "enum": ["B1", "B2", "B3", "Unknown"],
+              "required": true,
+              "note": "Following Montreal classification, presence of B3 always trumps B2"
+            }
+          ]
+        },
+        {
+          "name": "Surgery",
+          "fields": [
+            {
+              "name": "surgery",
+              "description": "Abdominal surgery for complication or treatment of CD",
+              "type": "string",
+              "enum": ["Yes", "No", "Unknown"],
+              "required": true,
+              "appliesTo": "Crohn's Disease"
+            },
+            {
+              "name": "surgery_yr",
+              "description": "Year of first operation",
+              "type": "integer",
+              "minimum": 1900,
+              "required": true,
+              "validation": "Permitted only if surgery equals \"Yes\"; otherwise must be blank. Must be >= both yob and diag_yr, and <= review_yr",
+              "note": "Required field; leaving blank indicates it was not collected and/or cannot be retrieved",
+              "appliesTo": "Crohn's Disease"
+            },
+            {
+              "name": "operation_ad",
+              "description": "Number of operations for abdominal disease",
+              "type": "numeric",
+              "minimum": 0,
+              "maximum": 21,
+              "required": false,
+              "notInitiallyRequired": true,
+              "validation": "Permitted if surgery equals \"Yes\"; otherwise must be blank",
+              "appliesTo": "Crohn's Disease"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "UC/Indeterminate Only",
+      "subsections": [
+        {
+          "name": "Macroscopic Disease Location",
+          "fields": [
+            {
+              "name": "dis_loc_proctitis",
+              "description": "Disease location: Proctitis",
+              "type": "string",
+              "enum": ["Yes", "No", "Unknown"],
+              "required": true
+            },
+            {
+              "name": "dis_loc_left",
+              "description": "Disease location: Left-sided (to splenic flexure)",
+              "type": "string",
+              "enum": ["Yes", "No", "Unknown"],
+              "required": true
+            },
+            {
+              "name": "dis_loc_extensive",
+              "description": "Disease location: Extensive (beyond splenic flexure)",
+              "type": "string",
+              "enum": ["Yes", "No", "Unknown"],
+              "required": true
+            }
+          ]
+        },
+        {
+          "name": "Surgery",
+          "fields": [
+            {
+              "name": "surgery",
+              "description": "Colectomy for complication or treatment of UC/IC",
+              "type": "string",
+              "enum": ["Yes", "No", "Unknown"],
+              "required": true,
+              "appliesTo": "Ulcerative Colitis / Indeterminate"
+            },
+            {
+              "name": "surgery_yr",
+              "description": "Year of surgery (colectomy)",
+              "type": "integer",
+              "minimum": 1900,
+              "required": true,
+              "validation": "Permitted only if surgery equals \"Yes\"; otherwise must be blank. Must be >= both yob and diag_yr, and <= review_yr",
+              "note": "Required field; leaving blank indicates it was not collected and/or cannot be retrieved",
+              "appliesTo": "Ulcerative Colitis / Indeterminate"
+            },
+            {
+              "name": "surgery_dysplasia",
+              "description": "Indication for colectomy: Dysplasia/cancer",
+              "type": "string",
+              "enum": ["Yes", "No", "Unknown"],
+              "required": "conditional",
+              "validation": "Required if surgery equals \"Yes\"; otherwise must be blank"
+            },
+            {
+              "name": "surgery_chronic",
+              "description": "Indication for colectomy: Chronic continuous disease",
+              "type": "string",
+              "enum": ["Yes", "No", "Unknown"],
+              "required": "conditional",
+              "validation": "Required if surgery equals \"Yes\"; otherwise must be blank"
+            },
+            {
+              "name": "surgery_acute",
+              "description": "Indication for colectomy: Acute fulminant disease",
+              "type": "string",
+              "enum": ["Yes", "No", "Unknown"],
+              "required": "conditional",
+              "validation": "Required if surgery equals \"Yes\"; otherwise must be blank"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
