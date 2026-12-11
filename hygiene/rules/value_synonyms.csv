@@ -24,9 +24,9 @@ affection,yes,Affected
 affection,no,Unaffected
 race,caucasian,White
 race,caucasien,White
-race,refused,Declined
-race,patient declined,Declined
-race,more than one,More than one race
+race,refused,Unknown
+race,patient declined,Unknown
+race,more than one,Other
 race,others,Other
 race,black,Black/African American
 race,black or african american,Black/African American
@@ -35,8 +35,34 @@ race,black/africa american,Black/African American
 race,american indian or alaska native,American Indian/Alaska Native
 race,american indian/alaskan native,American Indian/Alaska Native
 race,american indialaskan native,American Indian/Alaska Native
-smoking,never,Never
-smoking,never smoked,Never
+race,1,Unknown
+race,2,Unknown
+race,"Spanish (Spain)",White
+race,Asian,Asian (Unspecified)
+race,"Asian/Mideast Indian",South-Asian
+race,Belge,White
+race,"Canadien (anglophone)",White
+race,Canadien-Italien,White
+race,Canadien-Montagnais,White
+race,Declined,Unknown
+race,"English/Caucasian",White
+race,FC,White
+race,Française,White
+race,"Greek, British, Irish",White
+race,Haïtienne,Black/African American
+race,Indian,South-Asian
+race,Iranian,Middle-Eastern
+race,Irish,White
+race,Italian,White
+race,Jewish,White
+race,Jewish sephardic,White
+race,Marocain,Middle-Eastern
+race,More than one race,Other
+race,Moroccan,Middle-Eastern
+race,North African,Middle-Eastern
+race,Shrilankan,South-Asian
+smoking,never,No
+smoking,never smoked,No
 smoking,ex,Ex-smoker
 smoking,ex smoke,Ex-smoker
 smoking,ex smoker,Ex-smoker
@@ -45,6 +71,14 @@ smoking,quit,Ex-smoker
 smoking,current,Current smoker
 smoking,smoker,Current smoker
 smoking,smoke,Current smoker
+smoking,sarted smoking after diagnostic,No
+smoking,smoked even before illness,Yes
+smoking,used to smoked even before illness,Yes
+smoking,"used to smoke (stopped before illness)",Ex-smoker
+smoking,used to smoke stopped before illness,Ex-smoker
+smoking,smoked even before diagnostic,Yes
+smoking,started smoking after diagnostic,No
+smoking,8,Unknown
 dis_behavior,b1 (inflammatory disease),B1
 dis_behavior,b2 (stricturing disease),B2
 dis_behavior,b3 (penetrating disease),B3
@@ -76,7 +110,6 @@ center,Pittsburgh,University of Pittsburgh
 center,"Crohn's & Colitis Foundation / SPARC IBD",CCF SPARC
 center,Fremantle_Lawrance,Fremantle
 center,Leuven,University Hospital Leuven
-race,"Spanish (Spain)",Spanish
 race_other,cauc,White
 race_other,caucas,White
 race_other,caucasian,White
@@ -191,3 +224,44 @@ race_other,Nat.Am, Native American
 race_other,Pakistan,Pakistani
 race_other,Pakastani,Pakistani
 race_other,Southeast Asian,Asian
+atnfcyclo_ind,Chronic refractory,Chronic refractory IBD
+atnfcyclo_ind,UN,Unknown
+family_type,0,Unknown
+family_type,1,Unknown
+family_type,2,Unknown
+family_type,3,Unknown
+family_type,4,Unknown
+family_type,"CD (brother)",CD
+family_type,"CD (mother)",CD
+family_type,"CD (sister)",CD
+family_type,"CD (two cousins on her father's side;)",CD
+family_type,"CD,UC",Mixed
+family_type,"CD/IBD",CD
+family_type,"CD; UC",Mixed
+family_type,"CD;UC",Mixed
+family_type,"Mixed (CD: father; UC: father's sister)",Mixed
+family_type,Multicase Sib Pair,Unknown
+family_type,Multicase Sib Pair and Other,Unknown
+family_type,"UC ( two fraternal cousins)",UC
+family_type,"UC (aunt)",UC
+family_type,"UC (brother)",UC
+family_type,"UC (mother and sister)",UC
+family_type,"UC/IBD",UC
+family_type,"UC;CD",Mixed
+family_type,no,Unknown
+family_type,specified,Unknown
+family_type,"UC/IC",UC
+family_type,IBD,Unknown
+family_type,IBDU,Unknown
+family_type,MICI,Unknown
+family_type,"MICI (no specified witch one)",Unknown
+family_type,Proband and 1 Parent,Unknown
+family_type,Proband and 2 Parents,Unknown
+family_type,Singleton,Unknown
+family_type,mici specified,Unknown
+family_type,specifique colitis,Unknown
+operation_ad,<3,""
+operation_ad,>=3,""
+operation_ad,greater than 5,""
+operation_ad,11.0,11
+operation_ad,2012.0,""
