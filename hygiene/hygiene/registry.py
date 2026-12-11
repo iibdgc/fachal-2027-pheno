@@ -11,7 +11,7 @@ from .util import norm_key
 KINDS = {"identifier", "group_key", "category", "binary", "bool_text", "pipeline_text",
          "year", "age", "count", "free_text", "derived"}
 FLAGS = {"deferred", "hide_values", "reject_year", "shift_signature", "drop_column"}
-REG_COLS = ["field", "kind", "privacy", "flags", "sentinels", "placeholders", "owner", "description"]
+REG_COLS = ["field", "kind", "privacy", "flags", "sentinels", "placeholders", "owner", "description", "note"]
 
 DEFAULT_SENTINELS = {"-9", "99", "999", "9999", "NA", "N/A", "na", "unk", "Unknown", ".", "un"}
 _NUM = {"999", "9999", "-9", "un"}
@@ -38,6 +38,7 @@ class FieldSpec:
     privacy_class: str = "standard"
     classified: bool = True          # False: not in the registry, typed by cardinality
     description: str = ""
+    note: str = ""
     owner: str = ""
     deferred: bool = False           # still cleaned, but left out of summaries and decisions
     hide_values: bool = False        # share-safe: never list this field's levels
@@ -103,6 +104,8 @@ def build_specs(df: pd.DataFrame, reg: pd.DataFrame | None = None, syn: dict | N
             privacy_class=(r["privacy"] if r is not None and r["privacy"] else "standard"),
             classified=r is not None,
             description=r["description"] if r is not None else "",
+            note=r["note"] if r is not None else "",
+
             owner=r["owner"] if r is not None else "",
             deferred="deferred" in flags, hide_values="hide_values" in flags,
             reject_year="reject_year" in flags, shift_signature="shift_signature" in flags,

@@ -1,75 +1,77 @@
-field,kind,privacy,flags,sentinels,placeholders,owner,description
-GMID,identifier,direct_identifier,,,,,Primary row key (unique where present)
-alias,identifier,direct_identifier,,,,,
-vcf_sample_id,identifier,direct_identifier,,,,,
-niddk_cid,identifier,direct_identifier,,,,,
-center_id,identifier,direct_identifier,,,,,
-center_alt_id,identifier,direct_identifier,,,,,
-subject_id_wes,identifier,direct_identifier,,,,,
-seq_id_wes,identifier,direct_identifier,,,,,
-Cedars_orig_sample_id,identifier,direct_identifier,,,,,
-Cedars_center_sample_id,identifier,direct_identifier,,,,,
-batch,group_key,,,,,,Processing/sequencing batch (administrative)
-investigator,group_key,sensitive_clinical,hide_values,,,,Responsible investigator (administrative)
-investigator_old,group_key,,drop_column,,,,
-Cedars_mapping_source,group_key,,hide_values,,,,
-flag,group_key,,,,,,Release/version tag (consider renaming to release_version)
-race_other,free_text,sensitive_clinical,hide_values,,,,Free-text race/ancestry detail
-MissingFields,derived,,drop_column,,,,Upstream-derived list of missing fields (goes stale after cleaning)
-dis_loc_completeness,derived,,deferred,,,,Upstream-derived count of populated dis_loc_* flags (goes stale after cleaning)
-is_duplicate,bool_text,,,,,,Dedup pipeline flag (True/False)
-is_representative,bool_text,,,,,,Dedup pipeline: record kept for its group (True/False)
-is_dup_niddk_cid,bool_text,,,,,,
-is_dup_center_id,bool_text,,,,,,
-is_dup_center_alt_id,bool_text,,,,,,
-is_dup_alias,bool_text,,,,,,
-share_restricted,bool_text,,,,,,
-deprecate,bool_text,,,,,,
-redcap_linked,bool_text,,,,,,
-outstanding,bool_text,,,,,,
-duplicate_group_id,pipeline_text,,,,,,Dedup pipeline: group of records judged the same person/sample
-duplicate_on,pipeline_text,,,,,,Dedup pipeline: identifier(s) that triggered the match (multi-value by design)
-yob,year,quasi_identifier,,,,,Year of birth
-diag_yr,year,quasi_identifier,shift_signature,,,,Calendar year of diagnosis
-review_yr,year,,shift_signature,,,,Calendar year of phenotype/chart review
-surgery_yr,year,quasi_identifier,,+0|2999,,,Calendar year of (first) surgery
-smoking_start,year,,,999|9999|-9|un|0,,,Calendar year smoking started
-smoking_stop,year,,shift_signature,999|9999|-9|un|0,,,Calendar year smoking stopped
-diag_age,age,quasi_identifier,shift_signature,,,,Age at diagnosis (years)
-nocigar_day,count,,,,,,Cigarettes per day
-control,binary,,shift_signature,,,,Control-participant flag ({CONTROL} = control; confirm)
-family_history,binary,sensitive_clinical,,,,,Family history of disease flag
-hispanic,binary,quasi_identifier+sensitive_clinical,,,,,Hispanic/Latino ethnicity flag
-jewish,binary,quasi_identifier+sensitive_clinical,,,,,Jewish ancestry flag
-joint_as,binary,sensitive_clinical,,,,,
-liver_psc,binary,sensitive_clinical,,,,,Primary sclerosing cholangitis (liver) flag
-immuno_diag,binary,sensitive_clinical,,,,,
-ivster_diag,binary,sensitive_clinical,,,,,
-oralster_diag,binary,sensitive_clinical,shift_signature,,,,
-atnfcyclo_diag,binary,sensitive_clinical,shift_signature,,,,Anti-TNF/cyclosporine therapy flag
-dis_loc_colorectal,binary,sensitive_clinical,,,,,
-dis_loc_extensive,binary,sensitive_clinical,,,,,
-dis_loc_gi,binary,sensitive_clinical,,,,,
-dis_loc_ileal,binary,sensitive_clinical,,,,,
-dis_loc_jejunal,binary,sensitive_clinical,,,,,
-dis_loc_left,binary,sensitive_clinical,,,,,
-dis_loc_perianal,binary,sensitive_clinical,,,,,
-dis_loc_proctitis,binary,sensitive_clinical,,,,,
-surgery,binary,sensitive_clinical,,,,,Any surgery flag
-surgery_acute,binary,sensitive_clinical,,,,,Acute surgery flag
-surgery_chronic,binary,sensitive_clinical,,,,,Chronic-indication surgery flag
-surgery_dysplasia,binary,sensitive_clinical,shift_signature,,,,Dysplasia-related surgery flag
-smoking_ever,binary,,,,,,Ever-smoked flag
-diag,category,sensitive_clinical,,,,,Primary diagnosis category
-dis_behavior,category,sensitive_clinical,,,,,Disease behavior classification (Montreal B1-B3; p = perianal)
-family_type,category,,deferred,,,,Pedigree structure / family disease type (two concepts: split)
-race,category,quasi_identifier+sensitive_clinical,,,,,Self-reported race
-sex,category,quasi_identifier,,,,,Sex of participant
-smoking,category,,reject_year,,,,Smoking status detail
-operation_ad,category,,,,,,Operation at/after diagnosis (meaning to confirm)
-dis_location,category,sensitive_clinical,deferred,,value,,Disease location (categorical)
-dis_extent,category,sensitive_clinical,deferred,,value,,Disease extent (categorical)
-center,category,quasi_identifier+sensitive_clinical,hide_values,,,,Recruiting center
-country,category,quasi_identifier+sensitive_clinical,,,,,Country of recruitment/residence
-atnfcyclo_ind,category,sensitive_clinical,,,,,Indication for anti-TNF/cyclosporine therapy (category)
-affection,category,,,,,,Affection status (Affected/Unaffected)
+field,kind,privacy,flags,sentinels,placeholders,owner,description,note
+Cedars_center_sample_id,identifier,direct_identifier,,,,,,
+Cedars_mapping_source,group_key,,hide_values,,,,,
+Cedars_orig_sample_id,identifier,direct_identifier,,,,,,
+GMID,identifier,direct_identifier,,,,,Primary row key (unique where present),
+MissingFields,derived,,drop_column,,,,Upstream-derived list of missing fields (goes stale after cleaning),
+affection,category,,,,,,IBD affection status,
+alias,identifier,direct_identifier,,,,,,
+atnfcyclo_diag,binary,sensitive_clinical,shift_signature,,,,Ever received anti-TNF or cyclosporine (for treatment of IBD)?,
+atnfcyclo_ind,category,sensitive_clinical,,,,,"If received anti-TNF or cyclosporine, was this for treatment of an acute flare, chronic refractory IBD, or both?",
+batch,group_key,,,,,,Processing/sequencing batch (administrative),
+center,category,quasi_identifier+sensitive_clinical,hide_values,,,,Name of center supplying sample,
+center_alt_id,identifier,direct_identifier,,,,,,
+center_id,identifier,direct_identifier,,,,,,
+center_sample_id,category,,,,,,Sample ID provided by the supplying center,
+control,binary,,shift_signature,,,,"Indicator for unrelated, healthy controls (1 for controls, 0 otherwise)",Those designated as controls should have no family history of IBD
+country,category,quasi_identifier+sensitive_clinical,,,,,Country of recruitment/residence,
+deprecate,bool_text,,,,,,,
+diag,category,sensitive_clinical,,,,,Disease type,
+diag_age,age,quasi_identifier,shift_signature,,,,Age at diagnosis,Alternative field for cases where year of diagnosis is unavailable; otherwise must be left blank
+diag_yr,year,quasi_identifier,shift_signature,,,,Year of diagnosis,Required field; leaving blank indicates it was not collected and/or cannot be retrieved
+dis_behavior,category,sensitive_clinical,,,,,CD disease behavior,"Following Montreal classification, presence of B3 always trumps B2"
+dis_extent,category,sensitive_clinical,deferred,,value,,Disease extent (categorical),
+dis_loc_colorectal,binary,sensitive_clinical,,,,,Disease location: Colorectal,
+dis_loc_completeness,derived,,deferred,,,,Upstream-derived count of populated dis_loc_* flags (goes stale after cleaning),
+dis_loc_extensive,binary,sensitive_clinical,,,,,Disease location: Extensive (beyond splenic flexure),
+dis_loc_gi,binary,sensitive_clinical,,,,,Disease location: Upper GI,
+dis_loc_ileal,binary,sensitive_clinical,,,,,Disease location: Ileum,
+dis_loc_jejunal,binary,sensitive_clinical,,,,,Disease location: Jejunum,
+dis_loc_left,binary,sensitive_clinical,,,,,Disease location: Left-sided (to splenic flexure),
+dis_loc_perianal,binary,sensitive_clinical,,,,,Disease location: Perianal/Perineal,
+dis_loc_proctitis,binary,sensitive_clinical,,,,,Disease location: Proctitis,
+dis_location,category,sensitive_clinical,deferred,,value,,Disease location (categorical),
+duplicate_group_id,pipeline_text,,,,,,Dedup pipeline: group of records judged the same person/sample,
+duplicate_on,pipeline_text,,,,,,Dedup pipeline: identifier(s) that triggered the match (multi-value by design),
+family_history,binary,sensitive_clinical,,,,,Family history of IBD in first or second degree relatives,
+family_type,category,,deferred,,,,Family type,
+flag,group_key,,,,,,Release/version tag (consider renaming to release_version),
+hispanic,binary,quasi_identifier+sensitive_clinical,,,,,Hispanic/Latino ethnicity flag,
+immuno_diag,binary,sensitive_clinical,,,,,Ever received other immunomodulatory drugs (for treatment of IBD)?,
+investigator,group_key,sensitive_clinical,hide_values,,,,Responsible investigator (administrative),
+investigator_old,group_key,,drop_column,,,,,
+is_dup_alias,bool_text,,,,,,,
+is_dup_center_alt_id,bool_text,,,,,,,
+is_dup_center_id,bool_text,,,,,,,
+is_dup_niddk_cid,bool_text,,,,,,,
+is_duplicate,bool_text,,,,,,Dedup pipeline flag (True/False),
+is_representative,bool_text,,,,,,Dedup pipeline: record kept for its group (True/False),
+ivster_diag,binary,sensitive_clinical,,,,,Ever received IV steroids (for treatment of IBD)?,
+jewish,binary,quasi_identifier+sensitive_clinical,,,,,Jewish ethnicity,"Ideally determined by grandparent status (two or more Jewish grandparents = ""Yes""); self-report acceptable if grandparent information is unavailable"
+joint_as,binary,sensitive_clinical,,,,,Ankylosing spondylitis,
+liver_psc,binary,sensitive_clinical,,,,,Primary sclerosing cholangitis,
+niddk_cid,identifier,direct_identifier,,,,,,
+nocigar_day,count,,,,,,Average number of cigarettes smoked per day,
+operation_ad,category,,,,,,Number of operations for abdominal disease,
+oralster_diag,binary,sensitive_clinical,shift_signature,,,,Ever received oral steroids (for treatment of IBD)?,
+orig_sample_id,category,,,,,,Sample ID supplied with genotype data,
+outstanding,bool_text,,,,,,,
+race,category,quasi_identifier+sensitive_clinical,,,,,Self-reported race,
+race_other,free_text,sensitive_clinical,hide_values,,,,Other race (specify),
+redcap_linked,bool_text,,,,,,,
+review_yr,year,,shift_signature,,,,Year in which the subject's phenotype data were last updated,Required field; leaving blank indicates it was not collected and/or cannot be retrieved
+seq_id_wes,identifier,direct_identifier,,,,,,
+sex,category,quasi_identifier,,,,,Sex of participant,
+share_restricted,bool_text,,,,,,,
+smoking,category,,reject_year,,,,Smoking status at diagnosis/ascertainment (within the three months immediately prior),For affected subjects this reflects smoking at diagnosis of IBD; for unaffected subjects at time of ascertainment. Possible values differ between the two cases.
+smoking_ever,binary,,,,,,Ever-smoked flag,
+smoking_start,year,,,999|9999|-9|un|0,,,Year started smoking,
+smoking_stop,year,,shift_signature,999|9999|-9|un|0,,,Year stopped smoking,
+subject_id_wes,identifier,direct_identifier,,,,,,
+surgery,binary,sensitive_clinical,,,,,Colectomy for complication or treatment of UC/IC,
+surgery_acute,binary,sensitive_clinical,,,,,Indication for colectomy: Acute fulminant disease,
+surgery_chronic,binary,sensitive_clinical,,,,,Indication for colectomy: Chronic continuous disease,
+surgery_dysplasia,binary,sensitive_clinical,shift_signature,,,,Indication for colectomy: Dysplasia/cancer,
+surgery_yr,year,quasi_identifier,,+0|2999,,,Year of surgery (colectomy),Required field; leaving blank indicates it was not collected and/or cannot be retrieved
+vcf_sample_id,identifier,direct_identifier,,,,,,
+yob,year,quasi_identifier,,,,,Year of birth,Required field; leaving blank indicates it was not collected and/or cannot be retrieved

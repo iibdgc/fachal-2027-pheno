@@ -20,7 +20,7 @@ The repository contains the following top‑level components:
 run_all.py                    # Orchestrates the scripts in order
 
 rules/
-  field_registry.csv          # Field definitions and policies
+  field_registry.csv          # Field definitions and policies (now includes a `note` column for legacy annotations)
   value_synonyms.csv          # Canonical value mappings (sole normalisation source)
   magic_number_thresholds.csv # Numeric thresholds that control pipeline behaviour
   record_overrides.csv        # Optional manual overrides
@@ -50,6 +50,16 @@ See **[Cross‑field checks](docs/cross_field_checks.md)** for a description of 
 ## Outputs
 
 A full inventory of script outputs and their sharing classification is in **[Outputs](docs/outputs.md)**.
+
+## Output directory layout
+
+After a successful run, the `hygiene_out/` folder contains three top‑level directories:
+
+- **`review/`** – human‑readable review artefacts (reports, worksheets, `packet.html`, etc.).
+- **`logs/`** – process‑level logs, manifests, and provenance information (including `version_info.txt`).
+- **`data_product/`** – the final, share‑safe release package: cleaned master table, machine‑enforceable schema (`data_schema.json`), data dictionary files, legacy schema PDF (in `legacy_schema/`), and metadata.
+
+These directories replace the older `machine/` layout and make it clear which files are intended for downstream consumption versus internal auditing.
 
 ## Share‑safe mode
 

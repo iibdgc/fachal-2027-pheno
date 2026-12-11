@@ -28,9 +28,13 @@ for s in (DISCOVER if args.discover else []) + PRODUCE:
     print(f"\n=== {s} ===", flush=True)
     subprocess.run([sys.executable, str(HERE / s)], check=True, cwd=HERE)
 
+# After the main pipeline steps, reorganise the output structure
+print("\n=== repackage_outputs.py ===", flush=True)
+subprocess.run([sys.executable, str(HERE / "hygiene" / "repackage_outputs.py")], check=True, cwd=HERE)
+
 def do_release():
     from hygiene.review import decision_log_df
-    items_p = CFG.out_dir / "machine" / "open_items.csv"
+    items_p = CFG.out_dir / "logs" / "open_items.csv"
     if not items_p.exists():
         sys.exit("No open_items.csv yet - the production run above should have created it.")
     log = decision_log_df()
@@ -50,7 +54,7 @@ def do_release():
             "cleaned_master_table.csv", "analysis_flags.csv",
             "data_dictionary.csv", "data_dictionary.json", "cleaning_summary.json"]
     n = 0
-    for kind in ("review", "internal", "machine"):
+    for kind in ("review", "internal", "logs"):
         for name in keep:
             src = CFG.out_dir / kind / name
             if src.exists():

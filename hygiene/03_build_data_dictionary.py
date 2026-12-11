@@ -1,11 +1,12 @@
 """03_build_data_dictionary.py - dictionary from the registry plus observed (cleaned) data."""
 import json
 from datetime import date
+from pathlib import Path
 
 import pandas as pd
 from hygiene.config import CFG
 from hygiene.pipeline import Run, out, write_manifest, write_md
-from hygiene.util import fmt_n, md_table, highlight_todos
+from hygiene.util import fmt_n, highlight_todos, md_table
 
 CFG.out_dir.mkdir(exist_ok=True)
 run = Run.build()
@@ -63,23 +64,30 @@ for c in df.columns:
     numeric = sp.kind in ("year", "age", "count") and len(s)
     desc = sp.description.replace("{CONTROL}", CFG.control_means_control)
     rows.append(dict(
-        field=c, description=desc or "TODO: owner to define",
+        field=c,
+        description=desc or "TODO: owner to define",
         description_status="inferred (confirm)" if desc else "TODO",
-        role=sp.kind, data_type=TYPE.get(sp.kind, "string"), allowed_values_or_range=domain(sp, s),
+        role=sp.kind,
+        data_type=TYPE.get(sp.kind, "string"),
+        allowed_values_or_range=domain(sp, s),
         missing_policy="Empty cell only. Legacy codes removed: " + (", ".join(sorted(sp.sentinels)) or "n/a"),
-        privacy_class=sp.privacy_class, pct_missing=round(100 * df[c].isna().mean(), 1), n_unique=int(s.nunique()),
+        privacy_class=sp.privacy_class,
+        pct_missing=round(100 * df[c].isna().mean(), 1),
+        n_unique=int(s.nunique()),
         observed_min=pd.to_numeric(s, errors="coerce").min() if numeric else "",
         observed_max=pd.to_numeric(s, errors="coerce").max() if numeric else "",
         status=status_of(c),
         historical_issues_fixed="; ".join(f"{k}={fmt_n(v)}" for k, v in fixed.items()),
-        owner=sp.owner or "TODO"))
+        owner=sp.owner or "TODO",
+        note=sp.__dict__.get('note','')
+        ))
 dd = pd.DataFrame(rows)
 dd.to_csv(out("machine", "data_dictionary.csv"), index=False)
 pd.DataFrame(vocab).to_csv(out("machine", "controlled_vocabularies.csv"), index=False)
 
 CONV = {
     "missing_values": "Empty cell only. No NA/N/A/'.'/#N/B/-9/999/9999 sentinels.",
-    "unknown_policy": ("Unknown-like labels (unk, Unknown, Unspecified) are empty." if CFG.unknown_policy == "null"
+    "unknown_policy": ("Unknown-like labels (unk, Unknown, Unspecified) not explicitly defined in the schema are empty." if CFG.unknown_policy == "null"
                        else "Unknown-like labels are unified as the explicit level 'Unknown' in category fields; binary and numeric fields are always empty."),
     "binary_coding": "0 = No, 1 = Yes (clinical flags). Pipeline flags are True/False text until migrated.",
     "years": f"4-digit integers {CFG.year_lo}-{CFG.current_year}; no dates or Excel serials. Smoking start/stop are years.",
@@ -93,13 +101,28 @@ CONV = {
     "value_synonyms.csv, record_overrides.csv) or hygiene/config.py, regenerate "
     "this file, and bump the version.",
 }
-json.dump({"version": str(date.today()), "conventions": CONV,
-           "fields": json.loads(dd.to_json(orient="records"))},
-          open(out("machine", "data_dictionary.json"), "w"), indent=2)
+# Load optional schema metadata (revision, date, author) if present
+metadata_path = Path("rules/schema_metadata.json")
+try:
+    import json as _json
+    with open(metadata_path, "r", encoding="utf-8") as _mf:
+        meta = _json.load(_mf)
+except Exception:
+    meta = {}
+
+json.dump({
+    "version": str(date.today()),
+    "revision": meta.get("revision"),
+    "generatedDate": meta.get("generatedDate"),
+    "author": meta.get("author"),
+    "conventions": CONV,
+    "fields": json.loads(dd.to_json(orient="records"))
+},
+    open(out("machine", "data_dictionary.json"), "w"), indent=2)
 md = [f"# Data Dictionary (v{date.today()})\n", "## Conventions\n", *[f"- **{k}**: {v}" for k, v in CONV.items()],
       "\n## Fields\n",
       md_table(dd[["field", "description", "description_status", "data_type", "allowed_values_or_range",
-                   "privacy_class", "pct_missing", "status"]])]
+                   "privacy_class", "pct_missing", "status", "note"]])]
 write_md(out("review", "data_dictionary.md"), highlight_todos("\n".join(md)))
 write_manifest("03_build_data_dictionary", __file__, extra=dict(fields=len(dd)))
 print("Wrote review/data_dictionary.md, machine/data_dictionary.{csv,json}, "

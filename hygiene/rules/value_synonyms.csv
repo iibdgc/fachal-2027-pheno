@@ -226,6 +226,7 @@ race_other,Pakastani,Pakistani
 race_other,Southeast Asian,Asian
 atnfcyclo_ind,Chronic refractory,Chronic refractory IBD
 atnfcyclo_ind,UN,Unknown
+atnfcyclo_ind,0,""
 family_type,0,Unknown
 family_type,1,Unknown
 family_type,2,Unknown
