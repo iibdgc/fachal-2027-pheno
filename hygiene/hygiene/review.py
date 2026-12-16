@@ -520,7 +520,7 @@ def rulebook_md(run) -> str:
             f"### `{c}` — {KIND_PLAIN.get(sp.kind, sp.kind)}",
             "",
             f"Description: {sp.description or '**no description — needs clinical confirmation**'}",
-            f"Owner: {sp.owner or '**TODO**'}",
+
         ]
         if notes:
             L.append("Notes: " + "; ".join(notes))
@@ -695,8 +695,8 @@ def _rulebook_md_full(run) -> str:
     # 5️⃣ Field‑specific policies table
     L.append("## Field‑specific policies (from `rules/field_registry.csv`)")
     L.append("")
-    header = "| Field | Kind | Flags | Sentinels | Placeholders | Owner | Description |"
-    separator = "|---|---|---|---|---|---|---|"
+    header = "| Field | Kind | Flags | Sentinels | Placeholders | Description |"
+    separator = "|---|---|---|---|---|---|"
     L.extend([header, separator])
     for field_name in sorted(specs.keys()):
         sp = specs[field_name]
@@ -714,13 +714,13 @@ def _rulebook_md_full(run) -> str:
         flags_str = ", ".join(sorted(flags)) if flags else ""
         sentinels_str = ", ".join(sorted(sp.sentinels)) if sp.sentinels else ""
         placeholders_str = ", ".join(sorted(sp.placeholders)) if sp.placeholders else ""
-        owner_str = sp.owner or ""
+
         desc = sp.description or "**no description — needs clinical confirmation**"
         if sp.synonyms:
             # make the synonym mapping note more visually obvious using bold red text
             desc = f"{desc} <span style='color:#d9534f;font-weight:bold;'>synonym mapping applied</span>"
         desc = desc.replace("|", "\\|")
-        row = f"| {field_name} | {KIND_PLAIN.get(sp.kind, sp.kind)} | {flags_str} | {sentinels_str} | {placeholders_str} | {owner_str} | {desc} |"
+        row = f"| {field_name} | {KIND_PLAIN.get(sp.kind, sp.kind)} | {flags_str} | {sentinels_str} | {placeholders_str} | {desc} |"
         L.append(row)
     L.append("")
     # 6️⃣ Value‑synonym mapping note

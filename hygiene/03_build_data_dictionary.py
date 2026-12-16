@@ -78,7 +78,7 @@ for c in df.columns:
         observed_max=pd.to_numeric(s, errors="coerce").max() if numeric else "",
         status=status_of(c),
         historical_issues_fixed="; ".join(f"{k}={fmt_n(v)}" for k, v in fixed.items()),
-        owner=sp.owner or "TODO",
+
         note=sp.__dict__.get('note','')
         ))
 dd = pd.DataFrame(rows)
