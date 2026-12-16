@@ -42,7 +42,55 @@ af.insert(0, "record_id", rec_id)
 af.insert(1, "source_line", af.index + 2)
 af.to_csv(out("review", "analysis_flags.csv"), index_label="row")
 
-clean.to_csv(out("review", "cleaned_master_table.csv"), index=False)
+## Write the phenotype‑only master table (IDs removed)
+master_pheno = clean.drop(columns=[
+    "alias",
+    "vcf_sample_id",
+    "niddk_cid",
+    "center_id",
+    "center_alt_id",
+    "subject_id_wes",
+    "seq_id_wes",
+    "duplicate_on",
+])
+master_pheno.to_csv(out("review", "cleaned_master_table.csv"), index=False)
+
+## Build a long‑format ID map (one row per identifier value)
+id_cols = ["alias", "vcf_sample_id", "niddk_cid", "center_id", "center_alt_id", "subject_id_wes", "seq_id_wes", "duplicate_on"]
+records = []
+for col in id_cols:
+    series = clean[col]
+    for idx, val in series.dropna().items():
+        for token in str(val).split(":"):
+            token = token.strip()
+            if token:
+                records.append({"GMID": clean.at[idx, "GMID"], "id_type": col, "id_value": token})
+
+if records:
+    id_long = pd.DataFrame.from_records(records)
+else:
+    id_long = pd.DataFrame(columns=["GMID", "id_type", "id_value"]) 
+
+# CSV (long) – note we use the word "long" per request
+
+# Write ID‑map files to the designated product directory
+id_maps_dir = CFG.out_dir / "data_product" / "id_maps"
+id_maps_dir.mkdir(parents=True, exist_ok=True)
+
+id_long.to_csv(id_maps_dir / "id_map_long.csv", index=False)
+
+# JSON – nested per GMID
+nested = (
+    id_long.groupby("GMID")
+    .apply(lambda df: df.groupby("id_type")["id_value"].apply(list).to_dict())
+    .to_dict()
+)
+json_list = [{"GMID": gm, "identifiers": ids} for gm, ids in nested.items()]
+with open(id_maps_dir / "id_map.json", "w", encoding="utf-8") as jf:
+    json.dump(json_list, jf, indent=2)
+
+# Parquet – columnar representation of the long table (pyarrow engine is available)
+id_long.to_parquet(id_maps_dir / "id_map.parquet")
 
 # --------------------------------------------------
 # NOTE: Cross‑field consistency adjustments for dis_behavior have been
