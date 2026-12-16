@@ -66,7 +66,7 @@ for c in df.columns:
     rows.append(dict(
         field=c,
         description=desc or "TODO: owner to define",
-        description_status="inferred (confirm)" if desc else "TODO",
+
         role=sp.kind,
         data_type=TYPE.get(sp.kind, "string"),
         allowed_values_or_range=domain(sp, s),
@@ -121,7 +121,7 @@ json.dump({
     open(out("machine", "data_dictionary.json"), "w"), indent=2)
 md = [f"# Data Dictionary (v{date.today()})\n", "## Conventions\n", *[f"- **{k}**: {v}" for k, v in CONV.items()],
       "\n## Fields\n",
-      md_table(dd[["field", "description", "description_status", "data_type", "allowed_values_or_range",
+      md_table(dd[["field", "description", "data_type", "allowed_values_or_range",
                    "privacy_class", "pct_missing", "status", "note"]])]
 write_md(out("review", "data_dictionary.md"), highlight_todos("\n".join(md)))
 write_manifest("03_build_data_dictionary", __file__, extra=dict(fields=len(dd)))
