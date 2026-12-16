@@ -29,7 +29,7 @@ from typing import List
 
 # Path to the cleaned master table – adjust if the script is moved.
 BASE_DIR = pathlib.Path(__file__).resolve().parents[0] / "hygiene_out" / "review"
-INPUT_CSV = BASE_DIR / "cleaned_master_table.csv"
+INPUT_CSV = BASE_DIR / "master_pheno_table.csv"
 OUTPUT_CSV = BASE_DIR / "dis_behavior_qc_violations.csv"
 
 # Helper to normalise tokens for case‑insensitive comparison.

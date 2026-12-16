@@ -58,30 +58,55 @@ def _write_readme(product_dir: Path) -> None:
 ## Overview
 This directory contains the **final, share‑safe release** of the IBD phenotype dataset after the hygiene pipeline has been applied.
 
-## Contents
-| File | Description |
-|------|-------------|
-| `cleaned_master_table.csv` | The fully cleaned, de‑identified phenotype table ready for analysis. |
-| `data_schema.json` | Machine‑enforceable JSON schema (the contract) defining field types, required fields, sentinel codes, etc. |
-| `legacy_schema/core-phenotype-schema-v1.1.pdf` | Human‑readable printable version of the legacy schema. |
-| `schema_metadata.json` | Metadata about the schema revision, generation date, and author contact. |
-| `data_dictionary.csv` | Human‑readable field dictionary (CSV) with descriptions, notes, allowed values, etc. |
-| `data_dictionary.md` | Markdown rendering of the data dictionary. |
-| `data_dictionary.html` | Optional HTML view of the data dictionary. |
-| `README.md` | This guide. |
-
-## Schema vs. Data Dictionary
-- **Schema** (`data_schema.json`) – Machine‑readable contract used by the pipeline to validate any new submission.
-- **Data Dictionary** (`data_dictionary.*`) – Human‑readable documentation that explains each field, provides legacy notes, examples, and any nuances useful for analysts.
-
-## How to use
-```python
-import pandas as pd, json, jsonschema
-
-df = pd.read_csv('cleaned_master_table.csv')
-schema = json.load(open('data_schema.json'))
-jsonschema.validate(df.to_dict(orient='records'), schema)
+## Directory layout (post‑run)
 ```
+├─ hygiene_out/
+│   ├─ review/               # Human‑readable artefacts (reports, worksheets, packet.html, etc.)
+│   ├─ logs/                 # Process‑level logs, manifests, provenance (version_info.txt, open_items.csv, …)
+│   └─ data_product/         # Share‑safe release package
+│       ├─ master_pheno_table.csv                # Phenotype‑only table (no direct identifiers)
+│       ├─ data_dictionary/                        # Human‑readable documentation
+│       │   ├─ data_dictionary.csv   # Tabular field dictionary
+│       │   ├─ data_dictionary.md    # Markdown version of the dictionary
+│       │   └─ data_dictionary.html  # HTML rendering of the dictionary
+│       ├─ data_schema/                            # Machine‑enforceable contract
+│       │   ├─ data_schema.json      # JSON schema defining field types, constraints, etc.
+│       │   ├─ schema_metadata.json  # Version, author, generation date of the schema
+│       │   └─ legacy_schema/        # Legacy PDF for reference
+│       │       └─ core-phenotype-schema-v1.1.pdf
+│       ├─ id_maps/                               # Identifier map outputs
+│       │   ├─ id_map_long.csv   # Long‑format CSV (one row per identifier value)
+│       │   ├─ id_map.json       # Nested JSON per GMID
+│       │   └─ id_map.parquet    # Columnar Parquet (fast reads, same content as CSV/JSON)
+│       └─ README.md          # This guide, describing the layout and helper tools
+```
+
+## Helper script – `scripts/query_id_map.py`
+A lightweight command‑line utility for interrogating the identifier map. It supports:
+* Forward look‑ups by GMID (single, comma‑separated, or `@file` list).
+* Reverse look‑ups – given an identifier value, find the GMID(s) that contain it.
+* Filtering by identifier type (e.g., `alias`, `vcf_sample_id`).
+* Quick summary (`--stats`).
+* Export to CSV or JSON (`--output <file>`).
+
+### Example usage
+```bash
+# Single GMID lookup
+python scripts/query_id_map.py GM100-3361
+
+# Multiple GMIDs, filtered by alias
+python scripts/query_id_map.py GM100-3361,GM100-3936 --type alias
+
+# Batch lookup from a file
+python scripts/query_id_map.py @gmid_list.txt --output matches.csv
+
+# Reverse lookup
+python scripts/query_id_map.py --reverse C828345-852698
+
+# Show map statistics
+python scripts/query_id_map.py --stats
+```
+The script automatically detects the available ID‑map format (Parquet → JSON → CSV) under `hygiene_out/data_product/id_maps` and falls back gracefully if a format is missing.
 
 ## Provenance
 - **Run date:** {date.today().isoformat()}
@@ -109,29 +134,35 @@ def main():
 
     # 3. Move artefacts
     # Move cleaned master table
-    cleaned = BASE / "review" / "cleaned_master_table.csv"
+    cleaned = BASE / "review" / "master_pheno_table.csv"
     if cleaned.is_file():
         shutil.move(str(cleaned), str(product_dir / cleaned.name))
 
-    # Move data dictionary CSV from logs
+    # Ensure sub‑folders exist
+    dict_dir = product_dir / "data_dictionary"
+    dict_dir.mkdir(parents=True, exist_ok=True)
+    schema_dir = product_dir / "data_schema"
+    schema_dir.mkdir(parents=True, exist_ok=True)
+
+    # Move data dictionary CSV from logs into its folder
     dict_csv = logs_dir / "data_dictionary.csv"
     if dict_csv.is_file():
-        shutil.move(str(dict_csv), str(product_dir / dict_csv.name))
+        shutil.move(str(dict_csv), str(dict_dir / dict_csv.name))
 
-    # Move markdown and html dictionary from review
+    # Move markdown and html dictionary from review into its folder
     for fname in ["data_dictionary.md", "data_dictionary.html"]:
         src = BASE / "review" / fname
         if src.is_file():
-            shutil.move(str(src), str(product_dir / src.name))
+            shutil.move(str(src), str(dict_dir / src.name))
 
-    # Rename JSON schema
+    # Rename JSON schema (machine‑enforceable) into data_schema
     schema_json = logs_dir / "data_dictionary.json"
     if schema_json.is_file():
-        shutil.move(str(schema_json), str(product_dir / "data_schema.json"))
+        shutil.move(str(schema_json), str(schema_dir / "data_schema.json"))
 
     # Copy core schema files (PDF & JSON) from project root
-    # PDF goes into a legacy_schema sub‑folder of the data product
-    legacy_dir = product_dir / "legacy_schema"
+    # PDF goes into a legacy_schema sub‑folder of data_schema
+    legacy_dir = schema_dir / "legacy_schema"
     legacy_dir.mkdir(parents=True, exist_ok=True)
     pdf_src = Path("core-phenotype-schema-v1.1.pdf")
     if pdf_src.is_file():
@@ -141,10 +172,10 @@ def main():
     if json_src.is_file():
         shutil.move(str(json_src), str(BASE / "review" / json_src.name))
 
-    # Copy schema metadata JSON (remains in data_product)
+    # Copy schema metadata JSON into data_schema
     meta_src = Path("rules/schema_metadata.json")
     if meta_src.is_file():
-        shutil.copy(str(meta_src), str(product_dir / meta_src.name))
+        shutil.copy(str(meta_src), str(schema_dir / meta_src.name))
 
     # Move any stray top‑level files into their proper locations (no duplicates)
     for fname, target in [

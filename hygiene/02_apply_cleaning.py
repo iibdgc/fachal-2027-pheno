@@ -53,7 +53,7 @@ master_pheno = clean.drop(columns=[
     "seq_id_wes",
     "duplicate_on",
 ])
-master_pheno.to_csv(out("review", "cleaned_master_table.csv"), index=False)
+master_pheno.to_csv(out("review", "master_pheno_table.csv"), index=False)
 
 ## Build a long‑format ID map (one row per identifier value)
 id_cols = ["alias", "vcf_sample_id", "niddk_cid", "center_id", "center_alt_id", "subject_id_wes", "seq_id_wes", "duplicate_on"]

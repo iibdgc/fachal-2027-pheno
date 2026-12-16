@@ -21,10 +21,25 @@ PRODUCE = ["02_apply_cleaning.py", "03_build_data_dictionary.py",
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--discover", action="store_true", help="also run 01 and 05 (before 02-04)")
+ap.add_argument("--skip-review", action="store_true", help="skip building the review packet (06_review_packet.py) if it already exists")
 ap.add_argument("--release", action="store_true",
                 help="build everything, then release if all decisions are resolved")
 args = ap.parse_args()
-for s in (DISCOVER if args.discover else []) + PRODUCE:
+# Build list of scripts to run
+scripts_to_run = []
+if args.discover:
+    scripts_to_run.extend(DISCOVER)
+# Core production steps (cleaning, dictionary, briefing)
+scripts_to_run.extend([s for s in PRODUCE if s != "06_review_packet.py"])
+# Conditionally add the review packet step
+if not args.skip_review:
+    scripts_to_run.append("06_review_packet.py")
+else:
+    # If the packet does not exist, still run it to generate it
+    packet_path = CFG.out_dir / "review" / "packet.html"
+    if not packet_path.is_file():
+        scripts_to_run.append("06_review_packet.py")
+for s in scripts_to_run:
     print(f"\n=== {s} ===", flush=True)
     subprocess.run([sys.executable, str(HERE / s)], check=True, cwd=HERE)
 
@@ -51,7 +66,7 @@ def do_release():
     keep = ["packet.html", "rulebook.md", "what_changed.md", "open_questions.md",
             "signoff.md", "analyst_briefing.md", "data_dictionary.md", "diagnostics.md",
             "data_dictionary.md", "diagnostics.md",
-            "cleaned_master_table.csv", "analysis_flags.csv",
+            "master_pheno_table.csv", "analysis_flags.csv",
             "data_dictionary.csv", "data_dictionary.json", "cleaning_summary.json"]
     n = 0
     for kind in ("review", "internal", "logs"):

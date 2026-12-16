@@ -51,15 +51,55 @@ See **[Cross‑field checks](docs/cross_field_checks.md)** for a description of 
 
 A full inventory of script outputs and their sharing classification is in **[Outputs](docs/outputs.md)**.
 
-## Output directory layout
+## Directory layout (post‑run)
 
-After a successful run, the `hygiene_out/` folder contains three top‑level directories:
-
-- **`review/`** – human‑readable review artefacts (reports, worksheets, `packet.html`, etc.).
-- **`logs/`** – process‑level logs, manifests, and provenance information (including `version_info.txt`).
-- **`data_product/`** – the final, share‑safe release package: cleaned master table, machine‑enforceable schema (`data_schema.json`), data dictionary files, legacy schema PDF (in `legacy_schema/`), and metadata.
+```
+├─ hygiene_out/
+│   ├─ review/               # Human‑readable artefacts (reports, worksheets, packet.html, etc.)
+│   ├─ logs/                 # Process‑level logs, manifests, provenance (version_info.txt, open_items.csv, …)
+│   └─ data_product/         # Share‑safe release package
+│       ├─ master_pheno_table.csv                # Phenotype‑only table (no direct identifiers)
+│       ├─ data_dictionary/                        # Human‑readable documentation
+│       │   ├─ data_dictionary.csv   # Tabular field dictionary
+│       │   ├─ data_dictionary.md    # Markdown version of the dictionary
+│       │   └─ data_dictionary.html  # HTML rendering of the dictionary
+│       ├─ data_schema/                            # Machine‑enforceable contract
+│       │   ├─ data_schema.json      # JSON schema defining field types, constraints, etc.
+│       │   ├─ schema_metadata.json  # Version, author, generation date of the schema
+│       │   └─ legacy_schema/        # Legacy PDF for reference
+│       │       └─ core-phenotype-schema-v1.1.pdf
+│       ├─ id_maps/                               # Identifier map outputs
+│       │   ├─ id_map_long.csv   # Long‑format CSV (one row per identifier value)
+│       │   ├─ id_map.json       # Nested JSON per GMID
+│       │   └─ id_map.parquet    # Columnar Parquet (fast reads, same content as CSV/JSON)
+│       └─ README.md          # This guide, describing the layout and helper tools
+```
 
 These directories replace the older `machine/` layout and make it clear which files are intended for downstream consumption versus internal auditing.
+
+## Helper scripts
+
+The repository ships a few lightweight command‑line utilities in the `scripts/` folder.
+
+### `scripts/query_id_map.py`
+
+A small Python tool to query the identifier map produced by the pipeline. It can:
+* Perform forward look‑ups by GMID (single, comma‑separated, or `@file` list).
+* Do reverse look‑ups to find which GMIDs contain a given identifier value.
+* Filter results by identifier type (e.g., `alias`, `vcf_sample_id`).
+* Show a quick summary of the map (`--stats`).
+* Export results to CSV or JSON (`--output`).
+
+Typical invocations:
+```
+python scripts/query_id_map.py GM100-3361
+python scripts/query_id_map.py GM100-3361,GM100-3936 --type alias
+python scripts/query_id_map.py @gmid_list.txt --output matches.csv
+python scripts/query_id_map.py --reverse C828345-852698
+python scripts/query_id_map.py --stats
+```
+
+The script automatically detects the available ID‑map format (Parquet → JSON → CSV) under `hygiene_out/data_product/id_maps` and falls back gracefully if a format is missing.
 
 ## Share‑safe mode
 
