@@ -61,7 +61,7 @@ race_other,free_text,sensitive_clinical,hide_values,,,Other race (specify),
 redcap_linked,bool_text,,drop_column,,,,
 review_yr,year,,shift_signature,,,Year in which the subject's phenotype data were last updated,Required field; leaving blank indicates it was not collected and/or cannot be retrieved
 seq_id_wes,identifier,direct_identifier,,,,Sample identifier used during sequencing from generation of WES data,
-sex,category,quasi_identifier,,,,Sex of participant,
+sex,category,quasi_identifier,,,,Sex of participant (birth‑assigned sex as recorded on birth certificate),
 share_restricted,binary,,,,,"Records where data use agreements limits individual level distribution (1 = restricted, 0 = unrestricted)",
 smoking,category,,reject_year,,,Smoking status at diagnosis/ascertainment (within the three months immediately prior),For affected subjects this reflects smoking at diagnosis of IBD; for unaffected subjects at time of ascertainment. Possible values differ between the two cases.
 smoking_ever,binary,,,,,Ever-smoked flag,
@@ -73,5 +73,6 @@ surgery_acute,binary,sensitive_clinical,,,,Indication for colectomy: Acute fulmi
 surgery_chronic,binary,sensitive_clinical,,,,Indication for colectomy: Chronic continuous disease,
 surgery_dysplasia,binary,sensitive_clinical,shift_signature,,,Indication for colectomy: Dysplasia/cancer,
 surgery_yr,year,quasi_identifier,,+0|2999,,Year of surgery (colectomy),Required field; leaving blank indicates it was not collected and/or cannot be retrieved
-vcf_sample_id,identifier,direct_identifier,,,,ID taken from the intermediate VCF file during sequencing and calling,
+well_barcode,identifier,direct_identifier,,,,ID of raw data taken from the chip well,
+vcf_sample_id,derived,,,,,,
 yob,year,quasi_identifier,,,,Year of birth,Required field; leaving blank indicates it was not collected and/or cannot be retrieved

@@ -141,7 +141,7 @@ def main() -> None:
     parser.add_argument(
         "--type",
         dest="id_type",
-        help="Restrict results to a particular identifier column (e.g. alias, vcf_sample_id).",
+        help="Restrict results to a particular identifier column (e.g. alias, well_barcode).",
     )
     parser.add_argument(
         "--reverse",
