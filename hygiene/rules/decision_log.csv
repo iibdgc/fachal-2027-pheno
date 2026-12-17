@@ -1,3 +1,7 @@
 id,topic,status,decision,decided_by,date,notes
 1,rename_column,approved,"Rename 'vcf_sample_id' → 'well_barcode' in schema and related metadata",Christopher Tastad,2026-12-16,"Updated field_registry, bumped schema revision"
 2,add_alias,approved,"Add alias row for vcf_sample_id with drop_column flag",Christopher Tastad,2026-12-16,"Ensures old column is ignored downstream"
+4,add_crossfield_rule,approved,"Derive diag_yr from yob + diag_age when yob > diag_yr (ID 4b)",Christopher Tastad,2026-12-17,"Ensures diag_yr consistent"
+5,derive_smoking_ever,approved,"Derive smoking_ever from smoking, smoking_start, smoking_stop, nocigar_day (ID A5)",Christopher Tastad,2026-12-17,"Updated smoking_ever logic"
+6,modify_crossfield_rule,approved,"Set surgery=1 if any surgery subtype flags present (including surgery_yr) when initial surgery=0",Christopher Tastad,2026-12-17,"Expanded surgery flag logic"
+2b,case_control_definition,approved,"Derive case/control status from control and affection fields (ID 2)",Christopher Tastad,2026-12-17,"Updated case/control logic"

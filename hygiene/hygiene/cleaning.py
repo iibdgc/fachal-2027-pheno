@@ -451,10 +451,27 @@ RULES = {
         "Two-digit year of birth",
         "Expanded to 19xx",
     ),
+    "case_control_definition": (
+        "low",
+        "Derive affection/control from disease indicators",
+        "Set affection='Affected', control=0",
+    ),
+    "diag_age_derivation": (
+        "low",
+        "Derive diag_age from diag_yr and yob",
+        "Replace diag_age where derived",
+    ),
+    "surgery_flag_fix": (
+        "low",
+        "Set surgery=1 when subtype flags indicate surgery",
+        "Update surgery flag",
+    ),
+    "diag_yr_derivation": ("low", "Derive diag_yr from yob + diag_age when yob > diag_yr", "Update diag_yr with derived value"),
     "dis_behavior_syntax": ("low", "dis_behavior field syntax", "Normalized"),
     "dis_behavior_dedup": ("low", "dis_behavior deduplication", "Normalized"),
     "dis_behavior_consistency": ("low", "dis_behavior consistency enforcement", "Normalized"),
     "race_other_normalized": ("info", "race_other normalized", "Applied"),
+    "smoking_ever_derivation": ("low", "Derive smoking_ever from smoking and detail fields", "Update smoking_ever with derived value"),
 }
 LOG_COLS = [
     "row",
@@ -744,7 +761,8 @@ def apply_resolver(s, resolver, col):
     return new, log
 
 
-def clean_table(df, specs, approved=None):
+def _clean_table_base(df, specs, approved=None):
+    """Original per‑column cleaning without cross‑field adjustments."""
     approved = approved or {}
     out = df.copy().astype(object)
     logs, clusters = [], []
@@ -756,3 +774,163 @@ def clean_table(df, specs, approved=None):
     logs = [l for l in logs if not l.empty]
     log = pd.concat(logs, ignore_index=True) if logs else pd.DataFrame(columns=LOG_COLS)
     return out, log, pd.DataFrame(clusters)
+
+
+def expand_two_digit_yob(df):
+    """Expand two‑digit year of birth values (e.g., "85" → 1985).
+
+    This runs before generic numeric cleaning, which would otherwise flag the
+    two‑digit entry as out‑of‑range. Returns the modified DataFrame and a log
+    DataFrame using ``LOG_COLS``.
+    """
+    fix_logs = []
+    if "yob" in df.columns:
+        mask = df["yob"].astype(str).str.fullmatch(r"[2-9]\d")
+        rows = df.index[mask]
+        for row in rows:
+            old = df.at[row, "yob"]
+            new_val = int(old) + 1900
+            new_str = str(new_val)
+            df.at[row, "yob"] = new_str
+            fix_logs.append({"row": row, "field": "yob", "old": old, "new": new_str, "rule": "two_digit_year_expanded", "action": "convert"})
+    fix_log = pd.DataFrame(fix_logs, columns=LOG_COLS) if fix_logs else pd.DataFrame(columns=LOG_COLS)
+    return df, fix_log
+
+def apply_crossfield_fixes(df, specs):
+    """Apply deterministic cross‑field fixes based on open_items issues.
+
+    Parameters
+    ----------
+    df : pandas.DataFrame
+        Cleaned DataFrame after per‑column resolvers.
+    specs : dict[str, FieldSpec]
+        Registry of field specifications (needed for type checking).
+
+    Returns
+    -------
+    df_fixed : pandas.DataFrame
+        DataFrame with additional modifications.
+    fix_log : pandas.DataFrame
+        Log of changes using the same schema as other resolver logs.
+    """
+    fix_logs = []
+    # ---------- ID 2: case vs control definition ----------
+    case_cols = [
+        "diag",
+        "surgery",
+        "dis_behavior",
+        "dis_loc_ileal",
+        "dis_loc_colorectal",
+        "dis_loc_proctitis",
+        "dis_loc_left",
+        "dis_loc_extensive",
+    ]
+    if all(col in df.columns for col in case_cols):
+        positive = pd.Series(False, index=df.index)
+        for col in case_cols:
+            if df[col].dtype.kind in "biu":
+                positive |= (df[col] == 1)
+            else:
+                positive |= df[col].notna() & (df[col] != "Unaffected")
+        rows = df.index[positive]
+        for row in rows:
+            if "affection" in df.columns:
+                old_aff = df.at[row, "affection"]
+                if old_aff != "Affected":
+                    df.at[row, "affection"] = "Affected"
+                    fix_logs.append({"row": row, "field": "affection", "old": old_aff, "new": "Affected", "rule": "case_control_definition", "action": "normalize"})
+            if "control" in df.columns:
+                old_ctrl = df.at[row, "control"]
+                if old_ctrl != 0:
+                    df.at[row, "control"] = 0
+                    fix_logs.append({"row": row, "field": "control", "old": old_ctrl, "new": 0, "rule": "case_control_definition", "action": "normalize"})
+    # ---------- ID 4: diag_age derivation ----------
+    if {"diag_age", "diag_yr", "yob"}.issubset(df.columns):
+        derived = pd.to_numeric(df["diag_yr"], errors='coerce') - pd.to_numeric(df["yob"], errors='coerce')
+        valid = derived.between(0, 110)
+        rows = df.index[valid]
+        for row in rows:
+            old = df.at[row, "diag_age"]
+            new_val = int(derived.at[row])
+            if pd.isna(old) or old != new_val:
+                df.at[row, "diag_age"] = new_val
+                fix_logs.append({"row": row, "field": "diag_age", "old": old, "new": new_val, "rule": "diag_age_derivation", "action": "normalize"})
+    # ---------- ID 4b: diag_yr derivation from yob + diag_age ----------
+    if {"diag_yr", "diag_age", "yob"}.issubset(df.columns):
+        # Compute diag_yr where yob > diag_yr using yob + diag_age
+        yob_vals = pd.to_numeric(df["yob"], errors='coerce')
+        diag_yr_vals = pd.to_numeric(df["diag_yr"], errors='coerce')
+        age_vals = pd.to_numeric(df["diag_age"], errors='coerce')
+        mask = (yob_vals.notna()) & (diag_yr_vals.notna()) & (age_vals.notna()) & (yob_vals > diag_yr_vals)
+        rows = df.index[mask]
+        for row in rows:
+            old = df.at[row, "diag_yr"]
+            new_val = int(yob_vals.at[row] + age_vals.at[row])
+            if old != new_val:
+                df.at[row, "diag_yr"] = new_val
+                fix_logs.append({"row": row, "field": "diag_yr", "old": old, "new": new_val, "rule": "diag_yr_derivation", "action": "normalize"})
+    # ---------- ID 6: surgery flag from subtypes ----------
+    if {"surgery", "surgery_acute", "surgery_dysplasia", "surgery_chronic", "surgery_yr"}.issubset(df.columns):
+        surg = pd.to_numeric(df["surgery"], errors='coerce')
+        acute = pd.to_numeric(df["surgery_acute"], errors='coerce')
+        dys = pd.to_numeric(df["surgery_dysplasia"], errors='coerce')
+        chron = pd.to_numeric(df["surgery_chronic"], errors='coerce')
+        yr = pd.to_numeric(df["surgery_yr"], errors='coerce')
+        rows = df.index[(surg == 0) & ((acute == 1) | (dys == 1) | (chron == 1) | (yr.notna() & yr != 0))]
+        for row in rows:
+            old = df.at[row, "surgery"]
+            df.at[row, "surgery"] = 1
+            fix_logs.append({"row": row, "field": "surgery", "old": old, "new": 1, "rule": "surgery_flag_fix", "action": "normalize"})
+    # ---------- ID A5: smoking_ever derivation ----------
+    if {"smoking_ever", "smoking", "smoking_start", "smoking_stop", "nocigar_day"}.issubset(df.columns):
+        smk = df["smoking"].astype(str).str.strip().str.lower()
+        start = pd.to_numeric(df["smoking_start"], errors='coerce')
+        stop = pd.to_numeric(df["smoking_stop"], errors='coerce')
+        nocig = pd.to_numeric(df["nocigar_day"], errors='coerce')
+        # Condition: smoking == 'no' and all details blank/zero -> ever = 0
+        cond_no = (smk == 'no') & ( (start.isna() | (start == 0)) & (stop.isna() | (stop == 0)) & (nocig.isna() | (nocig == 0)) )
+        rows_no = df.index[cond_no]
+        for row in rows_no:
+            old = df.at[row, "smoking_ever"]
+            if old != 0:
+                df.at[row, "smoking_ever"] = 0
+                fix_logs.append({"row": row, "field": "smoking_ever", "old": old, "new": 0, "rule": "smoking_ever_derivation", "action": "normalize"})
+        # Condition: smoking in {'ex-smoker','yes'} OR any detail >0 -> ever = 1
+        cond_yes = smk.isin(['ex-smoker', 'yes']) | ( (start > 0) | (stop > 0) | (nocig > 0) )
+        rows_yes = df.index[cond_yes]
+        for row in rows_yes:
+            old = df.at[row, "smoking_ever"]
+            if old != 1:
+                df.at[row, "smoking_ever"] = 1
+                fix_logs.append({"row": row, "field": "smoking_ever", "old": old, "new": 1, "rule": "smoking_ever_derivation", "action": "normalize"})
+    # ---------- ID A6: two‑digit year of birth expansion ----------
+    if "yob" in df.columns:
+        mask = df["yob"].astype(str).str.fullmatch(r"[2-9]\d")
+        rows = df.index[mask]
+        for row in rows:
+            old = df.at[row, "yob"]
+            new_val = int(old) + 1900
+            new_str = str(new_val)
+            df.at[row, "yob"] = new_str
+            fix_logs.append({"row": row, "field": "yob", "old": old, "new": new_str, "rule": "two_digit_year_expanded", "action": "convert"})
+    fix_log = pd.DataFrame(fix_logs, columns=LOG_COLS) if fix_logs else pd.DataFrame(columns=LOG_COLS)
+    return df, fix_log
+def clean_table(df, specs, approved=None):
+    """Clean table with per‑column resolvers then apply cross‑field fixes.
+
+    Two‑digit year of birth expansion is applied before per‑column cleaning because
+    the generic numeric resolver would otherwise quarantine the raw two‑digit
+    value. The remaining cross‑field fixes (case/control, diag_age, surgery flag)
+    are applied after column‑wise cleaning.
+    """
+    # 1. Expand two‑digit YOB early (raw values)
+    df_expanded, yob_log = expand_two_digit_yob(df)
+    # 2. Per‑column cleaning on the expanded frame
+    out_df, log, clusters = _clean_table_base(df_expanded, specs, approved)
+    # 3. Apply remaining deterministic cross‑field adjustments (excluding YOB)
+    out_df, fix_log = apply_crossfield_fixes(out_df, specs)
+    # 4. Combine logs (YOB + per‑column + cross‑field)
+    combined_log = pd.concat([log, fix_log, yob_log], ignore_index=True) if not log.empty else pd.concat([fix_log, yob_log], ignore_index=True)
+    return out_df, combined_log, clusters
+
+

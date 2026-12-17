@@ -315,17 +315,21 @@ def open_items(run) -> pd.DataFrame:
             "Confirm which field is authoritative per source",
             "smoking",
         )
-    tw = two_digit_yob(raw)
+    tw = two_digit_yob(clean)
     if len(tw):
         two = tw[tw >= 20]
-        add(
-            "A6",
-            "Two-digit years of birth",
-            f"{fmt_n(len(tw))} values ({fmt_n(len(two))} in 20-98)",
-            "Unclear whether the value is a year (19xx) or an age",
-            ("Left empty" if not CFG.two_digit_yob_to_19xx else "Expanded to 19xx"),
-            "Year or age? Confirm with the cohort owner (evidence: 05_diagnostics, section 3)",
-        )
+        # Only flag if two‑digit YOB handling is not set to auto‑expand.
+        default_handling = "Left empty" if not CFG.two_digit_yob_to_19xx else "Expanded to 19xx"
+        # Suppress open‑item when auto‑expansion is enabled because the raw values are corrected.
+        if not CFG.two_digit_yob_to_19xx:
+            add(
+                "A6",
+                "Two-digit years of birth",
+                f"{fmt_n(len(tw))} values ({fmt_n(len(two))} in 20-98)",
+                "Unclear whether the value is a year (19xx) or an age",
+                default_handling,
+                "Year or age? Confirm with the cohort owner (evidence: 05_diagnostics, section 3)",
+            )
     add(
         "A7",
         "Value synonym review",

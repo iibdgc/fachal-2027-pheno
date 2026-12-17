@@ -59,7 +59,7 @@ for c in df.columns:
         if not (CFG.share_safe and sp.hide_values):
             vc_ = s.value_counts()
             keep = vc_[vc_ >= CFG.k_share].index if CFG.share_safe else vc_.index
-            vocab += [dict(field=c, value=v) for v in sorted(keep)]
+            vocab += [dict(field=c, value=v) for v in sorted(keep, key=lambda x: str(x))]
     fixed = log[log.field == c].rule.value_counts().to_dict() if len(log) else {}
     numeric = sp.kind in ("year", "age", "count") and len(s)
     desc = sp.description.replace("{CONTROL}", CFG.control_means_control)
