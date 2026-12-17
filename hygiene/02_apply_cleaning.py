@@ -42,10 +42,22 @@ af.insert(0, "record_id", rec_id)
 af.insert(1, "source_line", af.index + 2)
 af.to_csv(out("review", "analysis_flags.csv"), index_label="row")
 
+# ---- provenance: map old identifier to new name ----
+if "vcf_sample_id" in clean.columns:
+    clean["well_barcode"] = clean["vcf_sample_id"]
+    # Ensure the new column has the same spec as the legacy one for downstream cleaning steps
+    if "vcf_sample_id" in specs:
+        specs["well_barcode"] = specs["vcf_sample_id"]
+    # Remove the legacy column from further processing (drop from dataframe and specs)
+    if "vcf_sample_id" in clean.columns:
+        clean = clean.drop(columns=["vcf_sample_id"])
+        specs.pop("vcf_sample_id", None)
+
 ## Write the phenotype‑only master table (IDs removed)
 master_pheno = clean.drop(columns=[
     "alias",
-    "vcf_sample_id",
+    "well_barcode",
+
     "niddk_cid",
     "center_id",
     "center_alt_id",
@@ -56,7 +68,7 @@ master_pheno = clean.drop(columns=[
 master_pheno.to_csv(out("review", "master_pheno_table.csv"), index=False)
 
 ## Build a long‑format ID map (one row per identifier value)
-id_cols = ["alias", "vcf_sample_id", "niddk_cid", "center_id", "center_alt_id", "subject_id_wes", "seq_id_wes", "duplicate_on"]
+id_cols = ["alias", "well_barcode", "niddk_cid", "center_id", "center_alt_id", "subject_id_wes", "seq_id_wes", "duplicate_on"]
 records = []
 for col in id_cols:
     series = clean[col]

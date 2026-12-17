@@ -85,7 +85,7 @@ This directory contains the **final, share‑safe release** of the IBD phenotype
 A lightweight command‑line utility for interrogating the identifier map. It supports:
 * Forward look‑ups by GMID (single, comma‑separated, or `@file` list).
 * Reverse look‑ups – given an identifier value, find the GMID(s) that contain it.
-* Filtering by identifier type (e.g., `alias`, `vcf_sample_id`).
+* Filtering by identifier type (e.g., `alias`, `well_barcode`).
 * Quick summary (`--stats`).
 * Export to CSV or JSON (`--output <file>`).
 
@@ -144,21 +144,37 @@ def main():
     schema_dir = product_dir / "data_schema"
     schema_dir.mkdir(parents=True, exist_ok=True)
 
-    # Move data dictionary CSV from logs into its folder
-    dict_csv = logs_dir / "data_dictionary.csv"
+    # Move data dictionary CSV (prefer machine output, fallback to logs)
+    dict_csv = BASE / "machine" / "data_dictionary.csv"
+    if not dict_csv.is_file():
+        dict_csv = logs_dir / "data_dictionary.csv"
     if dict_csv.is_file():
-        shutil.move(str(dict_csv), str(dict_dir / dict_csv.name))
+        # Remove any existing file to avoid move conflict
+        target_path = dict_dir / dict_csv.name
+        if target_path.is_file():
+            target_path.unlink()
+        shutil.move(str(dict_csv), str(target_path))
 
-    # Move markdown and html dictionary from review into its folder
+    # Move markdown and html dictionary (prefer review output, fallback to machine)
     for fname in ["data_dictionary.md", "data_dictionary.html"]:
         src = BASE / "review" / fname
+        if not src.is_file():
+            src = BASE / "machine" / fname
         if src.is_file():
-            shutil.move(str(src), str(dict_dir / src.name))
+            target_path = dict_dir / src.name
+            if target_path.is_file():
+                target_path.unlink()
+            shutil.move(str(src), str(target_path))
 
-    # Rename JSON schema (machine‑enforceable) into data_schema
-    schema_json = logs_dir / "data_dictionary.json"
+    # Rename JSON schema (machine‑enforceable) into data_schema (prefer machine output, fallback to logs)
+    schema_json = BASE / "machine" / "data_dictionary.json"
+    if not schema_json.is_file():
+        schema_json = logs_dir / "data_dictionary.json"
     if schema_json.is_file():
-        shutil.move(str(schema_json), str(schema_dir / "data_schema.json"))
+        target_path = schema_dir / "data_schema.json"
+        if target_path.is_file():
+            target_path.unlink()
+        shutil.move(str(schema_json), str(target_path))
 
     # Copy core schema files (PDF & JSON) from project root
     # PDF goes into a legacy_schema sub‑folder of data_schema

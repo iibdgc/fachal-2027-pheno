@@ -76,6 +76,11 @@ class Run:
     @classmethod
     def build(cls) -> "Run":
         raw = load_source()
+        # Map legacy identifier to new name for all downstream runs
+        if "vcf_sample_id" in raw.columns:
+            raw["well_barcode"] = raw["vcf_sample_id"]
+            # Drop the legacy column so it does not appear in specs or later output
+            raw = raw.drop(columns=["vcf_sample_id"])
         specs, absent = build_specs(raw)
         # ------------------------------------------------------------
         # Drop columns flagged with `drop_column` in the registry.

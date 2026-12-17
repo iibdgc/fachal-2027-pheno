@@ -227,7 +227,7 @@ if {"center_id", "center"} <= set(raw):
     ok = raw["center_id"].notna() & col("center").notna()
     rows3.append(("center_id values used under 2+ center labels (may include label variants)",
                   int((col("center")[ok].groupby(raw.loc[ok, "center_id"]).nunique() > 1).sum())))
-for idc in ("vcf_sample_id", "subject_id_wes", "seq_id_wes", "Cedars_orig_sample_id", "Cedars_center_sample_id"):
+for idc in ("well_barcode", "subject_id_wes", "seq_id_wes", "Cedars_orig_sample_id", "Cedars_center_sample_id"):
     v = spans_groups(idc)
     if v is not None: rows3.append((f"{idc} values shared across 2+ dedup groups", v))
 for flag_ in ("deprecate", "share_restricted"):
