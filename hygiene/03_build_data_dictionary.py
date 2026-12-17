@@ -109,11 +109,13 @@ try:
         meta = _json.load(_mf)
 except Exception:
     meta = {}
+# Use a stable version identifier if provided; otherwise fall back to today's date
+version_date = meta.get("versionDate", str(date.today()))
 
 json.dump({
-    "version": str(date.today()),
+    "version": version_date,
     "revision": meta.get("revision"),
-    "generatedDate": meta.get("generatedDate"),
+    "generatedDate": meta.get("generatedDate", str(date.today())),
     "author": meta.get("author"),
     "conventions": CONV,
     "fields": json.loads(dd.to_json(orient="records"))
