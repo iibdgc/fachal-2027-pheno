@@ -188,10 +188,17 @@ def main():
     if json_src.is_file():
         shutil.move(str(json_src), str(BASE / "review" / json_src.name))
 
-    # Copy schema metadata JSON into data_schema
+    # Copy schema metadata JSON into data_schema, updating generatedDate dynamically
     meta_src = Path("rules/schema_metadata.json")
     if meta_src.is_file():
-        shutil.copy(str(meta_src), str(schema_dir / meta_src.name))
+        try:
+            meta = json.loads(meta_src.read_text())
+            # Preserve the static versionDate; update generatedDate to the current run date
+            meta["generatedDate"] = date.today().isoformat()
+            (schema_dir / meta_src.name).write_text(json.dumps(meta, indent=2))
+        except Exception:
+            # Fallback: copy unchanged if something goes wrong
+            shutil.copy(str(meta_src), str(schema_dir / meta_src.name))
 
     # Move any stray top‑level files into their proper locations (no duplicates)
     for fname, target in [
