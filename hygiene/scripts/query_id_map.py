@@ -123,7 +123,7 @@ def main() -> None:
     parser.add_argument(
         "id_source",
         nargs="?",
-        default="hygiene_out/data_product/id_maps",
+        default="hygiene_out/data_product/id_map",
         help="Directory containing the ID‑map files.",
     )
     parser.add_argument(

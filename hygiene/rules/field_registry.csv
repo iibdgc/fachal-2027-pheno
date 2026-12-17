@@ -1,7 +1,5 @@
 field,kind,privacy,flags,sentinels,placeholders,description,note
-Cedars_center_sample_id,identifier,direct_identifier,,,,,
 Cedars_mapping_source,group_key,,hide_values,,,,
-Cedars_orig_sample_id,identifier,direct_identifier,,,,,
 GMID,identifier,direct_identifier,,,,Primary row key (unique where present),
 MissingFields,derived,,drop_column,,,Upstream-derived list of missing fields (goes stale after cleaning),
 affection,category,,,,,IBD affection status,
@@ -10,10 +8,9 @@ atnfcyclo_diag,binary,sensitive_clinical,shift_signature,,,Ever received anti-TN
 atnfcyclo_ind,category,sensitive_clinical,,,,"If received anti-TNF or cyclosporine, was this for treatment of an acute flare, chronic refractory IBD, or both?",
 batch,group_key,,,,,Processing/sequencing batch (administrative),
 center,category,quasi_identifier+sensitive_clinical,hide_values,,,Name of center supplying sample,
-center_alt_id,identifier,direct_identifier,,,,Alternate center identifier supplied by the contributing center,
-center_id,identifier,direct_identifier,,,,Local identifier supplied by the contributing center,
-center_sample_id,category,,,,,Sample ID provided by the supplying center,
-control,binary,,shift_signature,,,"Indicator for unrelated, healthy controls (1 for controls, 0 otherwise)",Those designated as controls should have no family history of IBD
+center_id,identifier,direct_identifier,,,,Primary local identifier supplied by the contributing center; conceptually equivalent to orig_sample_id and center_sample_id and merged onto a unified ID map,"These three fields capture the local sample identifier used by the center. Discrepancies between them should be reviewed per record with the contributing institution; the pipeline merges when possible, but unresolved mismatches require case‑by‑case assessment."
+center_sample_id,category,,,,,Local sample identifier assigned by the contributing center for internal tracking; may differ from the original genotype sample ID,"These three fields capture the local sample identifier used by the center. Discrepancies between them should be reviewed per record with the contributing institution; the pipeline merges when possible, but unresolved mismatches require case‑by‑case assessment."
+control,binary,,shift_signature,,,"Indicator for unrelated, healthy controls (1 for controls, 0 otherwise)","Those designated as controls should have no family history of IBD"
 country,category,quasi_identifier+sensitive_clinical,,,,Country of recruitment/residence,
 deprecate,binary,,,,,"Irreconcilable‑issue flag (1 = deprecated, 0 = active)",
 diag,category,sensitive_clinical,,,,Disease type,
@@ -54,7 +51,7 @@ niddk_cid,identifier,direct_identifier,,,,"Consortium ID, the unique identifier 
 nocigar_day,count,,,,,Average number of cigarettes smoked per day,
 operation_ad,category,,,,,Number of operations for abdominal disease,
 oralster_diag,binary,sensitive_clinical,shift_signature,,,Ever received oral steroids (for treatment of IBD)?,
-orig_sample_id,category,,,,,Sample ID supplied with genotype data,
+orig_sample_id,category,,,,,Internal sample identifier assigned by the contributing center for the genotype dataset; serves as the local reference used by the center to track the specimen,"These three fields capture the local sample identifier used by the center. Discrepancies between them should be reviewed per record with the contributing institution; the pipeline merges when possible, but unresolved mismatches require case‑by‑case assessment."
 outstanding,bool_text,,drop_column,,,,
 race,category,quasi_identifier+sensitive_clinical,,,,Self-reported race,
 race_other,free_text,sensitive_clinical,hide_values,,,Other race (specify),

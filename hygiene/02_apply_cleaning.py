@@ -43,6 +43,25 @@ af.insert(1, "source_line", af.index + 2)
 af.to_csv(out("review", "analysis_flags.csv"), index_label="row")
 
 # ---- provenance: map old identifier to new name ----
+# Map legacy Cedars identifiers to new standardized names
+if "Cedars_mapping_source" in clean.columns:
+    clean["mapping_source"] = clean["Cedars_mapping_source"]
+    if "Cedars_mapping_source" in specs:
+        specs["mapping_source"] = specs["Cedars_mapping_source"]
+    clean = clean.drop(columns=["Cedars_mapping_source"])
+    specs.pop("Cedars_mapping_source", None)
+if "Cedars_orig_sample_id" in clean.columns:
+    clean["orig_sample_id"] = clean["Cedars_orig_sample_id"]
+    if "Cedars_orig_sample_id" in specs:
+        specs["orig_sample_id"] = specs["Cedars_orig_sample_id"]
+    clean = clean.drop(columns=["Cedars_orig_sample_id"])
+    specs.pop("Cedars_orig_sample_id", None)
+if "Cedars_center_sample_id" in clean.columns:
+    clean["center_sample_id"] = clean["Cedars_center_sample_id"]
+    if "Cedars_center_sample_id" in specs:
+        specs["center_sample_id"] = specs["Cedars_center_sample_id"]
+    clean = clean.drop(columns=["Cedars_center_sample_id"])
+    specs.pop("Cedars_center_sample_id", None)
 if "vcf_sample_id" in clean.columns:
     clean["well_barcode"] = clean["vcf_sample_id"]
     # Ensure the new column has the same spec as the legacy one for downstream cleaning steps
@@ -64,29 +83,61 @@ master_pheno = clean.drop(columns=[
     "subject_id_wes",
     "seq_id_wes",
     "duplicate_on",
-])
+    # New Cedars fields (renamed)
+    "mapping_source",
+    "orig_sample_id",
+    "center_sample_id",
+], errors="ignore")
 master_pheno.to_csv(out("review", "master_pheno_table.csv"), index=False)
 
 ## Build a long‑format ID map (one row per identifier value)
-id_cols = ["alias", "well_barcode", "niddk_cid", "center_id", "center_alt_id", "subject_id_wes", "seq_id_wes", "duplicate_on"]
+# Define columns to include in the ID map. Mapping of source column to identifier type.
+# For center identifiers, both center_id and center_alt_id map to the same id_type "center_id".
+# New Cedars fields are also included with their renamed versions.
+# Duplicate handling fields are added but remain in the master phenotype table.
+id_map_columns = [
+    ("alias", "alias"),
+    ("well_barcode", "well_barcode"),
+    ("niddk_cid", "niddk_cid"),
+    ("center_id", "center_id"),
+    ("center_alt_id", "center_id"),  # merged onto center_id
+    ("subject_id_wes", "subject_id_wes"),
+    ("seq_id_wes", "seq_id_wes"),
+    ("duplicate_on", "duplicate_on"),
+    # New Cedars fields (renamed)
+    ("mapping_source", "mapping_source"),
+    ("orig_sample_id", "orig_sample_id"),
+    ("center_sample_id", "center_sample_id"),
+    # Duplicate group and flags
+    ("duplicate_group_id", "duplicate_group_id"),
+    ("is_duplicate", "is_duplicate"),
+    ("is_representative", "is_representative"),
+]
+
 records = []
-for col in id_cols:
-    series = clean[col]
+for src_col, id_type in id_map_columns:
+    if src_col not in clean.columns:
+        continue
+    series = clean[src_col]
     for idx, val in series.dropna().items():
+        # Split on colon delimiters as before
         for token in str(val).split(":"):
             token = token.strip()
-            if token:
-                records.append({"GMID": clean.at[idx, "GMID"], "id_type": col, "id_value": token})
-
+            if not token:
+                continue
+            # For center identifiers, we may get values from both columns; ensure uniqueness per GMID later
+            records.append({"GMID": clean.at[idx, "GMID"], "id_type": id_type, "id_value": token})
+# After collecting, deduplicate exact duplicate rows (same GMID, id_type, id_value)
 if records:
-    id_long = pd.DataFrame.from_records(records)
+    id_long = pd.DataFrame.from_records(records).drop_duplicates()
 else:
-    id_long = pd.DataFrame(columns=["GMID", "id_type", "id_value"]) 
+    id_long = pd.DataFrame(columns=["GMID", "id_type", "id_value"])
+
 
 # CSV (long) – note we use the word "long" per request
 
 # Write ID‑map files to the designated product directory
-id_maps_dir = CFG.out_dir / "data_product" / "id_maps"
+id_maps_dir = CFG.out_dir / "data_product" / "id_map"
 id_maps_dir.mkdir(parents=True, exist_ok=True)
 
 id_long.to_csv(id_maps_dir / "id_map_long.csv", index=False)

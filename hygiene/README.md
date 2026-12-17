@@ -68,7 +68,7 @@ A full inventory of script outputs and their sharing classification is in **[Out
 │       │   ├─ schema_metadata.json  # Version, author, generation date of the schema
 │       │   └─ legacy_schema/        # Legacy PDF for reference
 │       │       └─ core-phenotype-schema-v1.1.pdf
-│       ├─ id_maps/                               # Identifier map outputs
+│       ├─ id_map/                                 # Identifier map outputs
 │       │   ├─ id_map_long.csv   # Long‑format CSV (one row per identifier value)
 │       │   ├─ id_map.json       # Nested JSON per GMID
 │       │   └─ id_map.parquet    # Columnar Parquet (fast reads, same content as CSV/JSON)
@@ -76,6 +76,8 @@ A full inventory of script outputs and their sharing classification is in **[Out
 ```
 
 These directories replace the older `machine/` layout and make it clear which files are intended for downstream consumption versus internal auditing.
+
+**Identifier field harmonization:** `center_id`, `orig_sample_id`, and `center_sample_id` are all local identifiers supplied by contributing centers. They represent the same class of internal sample reference. Throughout curation, these identifiers have been reconciled where possible; any residual discrepancies should be examined on a case‑by‑case basis in consultation with the originating institution or investigator.
 
 ## Helper scripts
 
@@ -99,7 +101,7 @@ python scripts/query_id_map.py --reverse C828345-852698
 python scripts/query_id_map.py --stats
 ```
 
-The script automatically detects the available ID‑map format (Parquet → JSON → CSV) under `hygiene_out/data_product/id_maps` and falls back gracefully if a format is missing.
+The script automatically detects the available ID‑map format (Parquet → JSON → CSV) under `hygiene_out/data_product/id_map` and falls back gracefully if a format is missing.
 
 ## Share‑safe mode
 
