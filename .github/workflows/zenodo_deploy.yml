@@ -1,0 +1,88 @@
+name: Deploy to Zenodo
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version string (e.g., v1.2.3)'
+        required: false
+        default: ''
+      release_notes:
+        description: 'Release notes for this deployment'
+        required: false
+        default: ''
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install pandas pyarrow requests
+
+      - name: Install uv
+        run: pip install uv
+
+      - name: Run hygiene pipeline (skip-review)
+        run: |
+          cd hygiene
+          uv run ./run_all.py --skip-review
+
+      - name: Prepare files for Zenodo
+        run: |
+          TMPDIR=$(mktemp -d)
+          mkdir -p "$TMPDIR/data_product"
+          # Copy everything from data_product except id_map directory
+          rsync -av --exclude='id_map/' hygiene/hygiene_out/data_product/ "$TMPDIR/data_product/"
+          # Copy the helper script
+          cp hygiene/scripts/query_id_map.py "$TMPDIR/"
+          # Create the zip archive with the required name
+          cd "$TMPDIR"
+          zip -r fachal-2027-pheno.zip .
+          cp fachal-2027-pheno.zip "$GITHUB_WORKSPACE/"
+          cd -
+
+      - name: Create Zenodo deposition (new version)
+        id: create_deposition
+        env:
+          ZENODO_TOKEN: ${{ secrets.CT_PHENO_ZENODO_PAT }}
+          ZENODO_RECORD_ID: 25361661
+        run: |
+          # Start a new version of the existing record
+          RESPONSE=$(curl -s -X POST -H "Authorization: Bearer $ZENODO_TOKEN" https://zenodo.org/api/deposit/depositions/${ZENODO_RECORD_ID}/actions/newversion)
+          echo "$RESPONSE" | tee response.json
+          # Extract new deposition ID and bucket URL
+          echo "deposition_id=$(echo "$RESPONSE" | jq .id -r)" >> $GITHUB_OUTPUT
+          echo "bucket_url=$(echo "$RESPONSE" | jq .links.bucket -r)" >> $GITHUB_OUTPUT
+
+      - name: Upload ZIP to Zenodo bucket
+        env:
+          ZENODO_TOKEN: ${{ secrets.CT_PHENO_ZENODO_PAT }}
+        run: |
+          curl -s --request PUT \
+               --upload-file fachal-2027-pheno.zip \
+               "${{ steps.create_deposition.outputs.bucket_url }}/fachal-2027-pheno.zip" \
+               -H "Authorization: Bearer $ZENODO_TOKEN"
+
+      - name: Publish deposition (new version)
+        env:
+          ZENODO_TOKEN: ${{ secrets.CT_PHENO_ZENODO_PAT }}
+        run: |
+          curl -s -X POST \
+               -H "Authorization: Bearer $ZENODO_TOKEN" \
+               https://zenodo.org/api/deposit/depositions/${{ steps.create_deposition.outputs.deposition_id }}/actions/publish
+
+      - name: Clean up temporary files
+        if: always()
+        run: |
+          rm -f fachal-2027-pheno.zip
+          rm -f response.json
