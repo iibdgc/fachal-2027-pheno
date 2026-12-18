@@ -1,0 +1,32 @@
+name: Zenodo Token Test
+
+on:
+  workflow_dispatch:
+    inputs:
+      dummy:
+        description: 'Run test'
+        required: false
+
+jobs:
+  test_token:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Test Zenodo token (list deposits)
+        env:
+          ZENODO_TOKEN: ${{ secrets.CT_PHENO_ZENODO_PAT }}
+        run: |
+          echo "Testing Zenodo token..."
+          RESPONSE=$(curl -s -H "Authorization: Bearer $ZENODO_TOKEN" https://zenodo.org/api/deposit/depositions)
+          echo "Response:" $RESPONSE
+          # Show HTTP status code
+          STATUS=$(curl -o /dev/null -s -w "%{http_code}" -H "Authorization: Bearer $ZENODO_TOKEN" https://zenodo.org/api/deposit/depositions)
+          echo "HTTP status: $STATUS"
+          if [[ $STATUS -ge 200 && $STATUS < 300 ]]; then
+            echo "✅ Token works."
+          else
+            echo "❌ Token failed (status $STATUS)."
+            exit 1
+          fi
