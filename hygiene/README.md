@@ -1,10 +1,33 @@
 # IBD phenotype table hygiene pipeline
 
-Cleans the curated master phenotype table, documents what was changed and why, and produces an analyst‑facing briefing. The pipeline is driven entirely by three human‑editable CSV files located in the `rules/` directory.
+Cleans the curated master phenotype table, documents what was changed and why, and produces an analyst‑facing briefing. The pipeline is driven entirely by five human‑editable CSV files located in the `rules/` directory.
 
 ## Quick start
 
 See the **[Quick start guide](docs/quick_start.md)** for command‑line examples and the recommended workflow.
+
+## Environment setup (run from the repository root)
+
+```bash
+# Clone the repository (once)
+git clone https://github.com/IBDGC/fachal-2027-pheno.git
+cd fachal-2027-pheno
+
+# Create a fresh virtual environment (recommended)
+python -m venv .venv
+source .venv/bin/activate
+
+# Install UV (if not already installed) and the exact dependencies from the lock file (preferred)
+pip install uv
+uv pip install -r hygiene/uv.lock
+# If you prefer classic pip, you can generate a requirements file once:
+#   uv export --format=requirements > requirements.txt
+#   pip install -r requirements.txt
+
+# Run the hygiene pipeline
+python hygiene/run_all.py
+```
+
 
 ## Layout
 
@@ -48,6 +71,8 @@ The cell‑level cleaning logic is summarised in **[Cleaning rules](docs/cleanin
 See **[Cross‑field checks](docs/cross_field_checks.md)** for a description of the QC checks and the analysis‑set definition.
 
 ## Outputs
+
+A concise overview of *all* artefacts produced by the pipeline (both internal and share‑safe) is available in the **[Hygiene output contents guide](docs/hygiene_out_contents.md)**.
 
 A full inventory of script outputs and their sharing classification is in **[Outputs](docs/outputs.md)**.
 
@@ -106,6 +131,12 @@ The script automatically detects the available ID‑map format (Parquet → JSON
 ## Share‑safe mode
 
 Details of the privacy‑preserving `share_safe` mode are in **[Share‑safe mode](docs/share_safe.md)**.
+
+## Deployment & release
+
+The production version of the hygiene pipeline is run via the GitHub Actions workflow **[Zenodo deployment](.github/workflows/zenodo_deploy.yml)**. The workflow builds the share‑safe data product, uploads a ZIP archive to the Zenodo record **#25361661**, and deliberately excludes the `id_map/` directory to keep PHI‑sensitive identifiers private. The pipeline ingests the curated phenotype table produced by the **[@curation](../curation)** module.
+
+See the new **[Deployment guide](docs/zenodo_deployment.md)** for details.
 
 ## Known limitations
 

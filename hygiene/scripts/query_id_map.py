@@ -2,7 +2,7 @@
 """Utility to query the hygiene ID‑map.
 
 The hygiene pipeline writes three representations of the ID‑map under
-``hygiene_out/data_product/id_maps``:
+``hygiene_out/data_product/id_map``:
     - id_map_long.csv   (long format, one row per identifier)
     - id_map.json       (nested per GMID)
     - id_map.parquet    (columnar Parquet, if pyarrow is installed)
@@ -181,9 +181,11 @@ def main() -> None:
     # Reverse lookup
     if args.reverse:
         if not args.query:
-            parser.error("--reverse requires a single identifier value as <query>.")
-        identifier = args.query.strip()
-        result_df = df[df["id_value"] == identifier][["GMID", "id_type", "id_value"]].drop_duplicates()
+            parser.error("--reverse requires at least one identifier value as <query>.")
+        # Support single, comma‑separated, or @file list of identifiers
+        identifiers = parse_query_argument(args.query)
+        # Filter rows where id_value matches any of the identifiers
+        result_df = df[df["id_value"].isin(identifiers)][["GMID", "id_type", "id_value"]].drop_duplicates()
     else:
         if not args.query:
             parser.error("A query (GMID) is required unless --stats or --reverse is used.")

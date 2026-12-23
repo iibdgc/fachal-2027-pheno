@@ -74,7 +74,7 @@ This directory contains the **final, share‑safe release** of the IBD phenotype
 │       │   ├─ schema_metadata.json  # Version, author, generation date of the schema
 │       │   └─ legacy_schema/        # Legacy PDF for reference
 │       │       └─ core-phenotype-schema-v1.1.pdf
-│       ├─ id_maps/                               # Identifier map outputs
+│       ├─ id_map/                               # Identifier map outputs
 │       │   ├─ id_map_long.csv   # Long‑format CSV (one row per identifier value)
 │       │   ├─ id_map.json       # Nested JSON per GMID
 │       │   └─ id_map.parquet    # Columnar Parquet (fast reads, same content as CSV/JSON)
@@ -106,7 +106,7 @@ python scripts/query_id_map.py --reverse C828345-852698
 # Show map statistics
 python scripts/query_id_map.py --stats
 ```
-The script automatically detects the available ID‑map format (Parquet → JSON → CSV) under `hygiene_out/data_product/id_maps` and falls back gracefully if a format is missing.
+The script automatically detects the available ID‑map format (Parquet → JSON → CSV) under `hygiene_out/data_product/id_map` and falls back gracefully if a format is missing.
 
 ## Provenance
 - **Run date:** {date.today().isoformat()}
