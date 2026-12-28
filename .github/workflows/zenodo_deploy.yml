@@ -11,6 +11,10 @@ on:
         description: 'Release notes for this deployment'
         required: false
         default: ''
+      source_path:
+        description: 'Path to the curated master table CSV file (uploaded as artifact)'
+        required: true
+        default: ''
 
 jobs:
   deploy:
@@ -31,11 +35,16 @@ jobs:
 
       - name: Install uv
         run: pip install uv
+      - name: Download curated master table
+        uses: actions/download-artifact@v4
+        with:
+          name: curated_master_table
+          path: curated
 
       - name: Run hygiene pipeline (skip-review)
         run: |
           cd hygiene
-          uv run ./run_all.py --skip-review
+          uv run ./run_all.py --skip-review --source_path ../curated/current_curated_master_table_enriched_dedup_flagged.csv
 
       - name: Prepare files for Zenodo
         run: |
