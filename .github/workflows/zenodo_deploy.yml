@@ -11,10 +11,7 @@ on:
         description: 'Release notes for this deployment'
         required: false
         default: ''
-      source_path:
-        description: 'Path to the curated master table CSV file (uploaded as artifact)'
-        required: true
-        default: ''
+
 
 jobs:
   deploy:
@@ -44,7 +41,7 @@ jobs:
       - name: Download curated master table from S3
         run: |
           mkdir -p curated
-          aws s3 cp s3://fachal-2027-pheno/curation-output-intermediate/current_curated_master_table_enriched_dedup_flagged.csv curated/
+          aws s3 cp s3://fachal-2027-pheno/curation-output-intermediate/current_curated_master_table_enriched_dedup_flagged.csv curated/ --region us-east-1
 
       - name: Run hygiene pipeline (skip-review)
         run: |
@@ -53,7 +50,7 @@ jobs:
 
       - name: Upload hygiene product to S3
         run: |
-          aws s3 sync hygiene/hygiene_out/data_product/ s3://fachal-2027-pheno/hygiene-output-product/
+          aws s3 sync hygiene/hygiene_out/data_product/ s3://fachal-2027-pheno/hygiene-output-product/ --region us-east-1
 
       - name: Prepare files for Zenodo
         run: |
