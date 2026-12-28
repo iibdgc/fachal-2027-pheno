@@ -19,6 +19,10 @@ on:
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    env:
+      AWS_ACCESS_KEY_ID: ${{ secrets.AWS_BACKUP_USER_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_BACKUP_USER_ACCESS_KEY }}
+      AWS_DEFAULT_REGION: us-east-1
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -33,18 +37,23 @@ jobs:
           python -m pip install --upgrade pip
           pip install pandas pyarrow requests
 
-      - name: Install uv
-        run: pip install uv
-      - name: Download curated master table
-        uses: actions/download-artifact@v4
-        with:
-          name: curated_master_table
-          path: curated
+      - name: Install uv and AWS CLI
+        run: |
+          pip install uv
+          pip install awscli
+      - name: Download curated master table from S3
+        run: |
+          mkdir -p curated
+          aws s3 cp s3://fachal-2027-pheno/curation-output-intermediate/current_curated_master_table_enriched_dedup_flagged.csv curated/
 
       - name: Run hygiene pipeline (skip-review)
         run: |
           cd hygiene
           uv run ./run_all.py --skip-review --source_path ../curated/current_curated_master_table_enriched_dedup_flagged.csv
+
+      - name: Upload hygiene product to S3
+        run: |
+          aws s3 sync hygiene/hygiene_out/data_product/ s3://fachal-2027-pheno/hygiene-output-product/
 
       - name: Prepare files for Zenodo
         run: |

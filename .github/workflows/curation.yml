@@ -1,0 +1,32 @@
+name: Curation Pipeline
+
+on:
+  workflow_dispatch:
+    # No additional inputs needed – the script pulls everything from S3
+
+jobs:
+  curation:
+    runs-on: ubuntu-latest
+    env:
+      AWS_ACCESS_KEY_ID: ${{ secrets.AWS_BACKUP_USER_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_BACKUP_USER_ACCESS_KEY }}
+      AWS_DEFAULT_REGION: us-east-1
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          # Install any project‑specific requirements if they exist
+          if [ -f requirements.txt ]; then pip install -r requirements.txt; fi
+          pip install awscli
+
+      - name: Run curation script
+        run: |
+          bash curation/run_curation.sh
