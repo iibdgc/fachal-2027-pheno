@@ -44,6 +44,8 @@ jobs:
           aws s3 cp s3://fachal-2027-pheno/curation-output-intermediate/current_curated_master_table_enriched_dedup_flagged.csv curated/ --region us-east-1
            cp curated/current_curated_master_table_enriched_dedup_flagged.csv .
 
+      - name: Copy CSV to hygiene directory
+        run: cp curated/current_curated_master_table_enriched_dedup_flagged.csv hygiene/
       - name: Run hygiene pipeline (skip-review)
         run: |
           cd hygiene
