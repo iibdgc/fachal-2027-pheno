@@ -27,6 +27,6 @@ jobs:
           if [ -f requirements.txt ]; then pip install -r requirements.txt; fi
           pip install awscli
 
-      - name: Run curation script
+      - name: Run full curation pipeline
         run: |
-          bash curation/run_curation.sh
+          bash curation/run_full_curation.sh
