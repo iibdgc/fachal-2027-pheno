@@ -42,11 +42,12 @@ jobs:
         run: |
           mkdir -p curated
           aws s3 cp s3://fachal-2027-pheno/curation-output-intermediate/current_curated_master_table_enriched_dedup_flagged.csv curated/ --region us-east-1
+           cp curated/current_curated_master_table_enriched_dedup_flagged.csv .
 
       - name: Run hygiene pipeline (skip-review)
         run: |
           cd hygiene
-          uv run ./run_all.py --skip-review --source_path ../curated/current_curated_master_table_enriched_dedup_flagged.csv
+          uv run ./run_all.py --skip-review
 
       - name: Upload hygiene product to S3
         run: |
