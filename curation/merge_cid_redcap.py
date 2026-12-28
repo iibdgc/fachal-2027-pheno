@@ -5,6 +5,9 @@ import pandas as pd
 # --- Configuration ---
 SOT_FILE = "current_curated_master_table_enriched_dedup_flagged.csv"
 
+# Directory where the RedCap query CSVs are stored after syncing from S3
+REDCAP_DIR = os.path.join(os.getcwd(), "pheno_source_fragments", "redcap")
+
 QUERY_FILES = [
     "ChoLabRecruitmentAnd_DATA_2026-03-24_2148.csv",
     "IBDGCParticipantRegi_DATA_2026-03-24_2152.csv",
@@ -57,9 +60,11 @@ print(f"  Combined unique valid IDs: {len(valid_ids):,}\n")
 all_matched_ids = set()
 
 for query_file in QUERY_FILES:
-    print(f"Processing: {query_file}")
+    # Build full path to the RedCap CSV inside the synced directory
+    query_path = os.path.join(REDCAP_DIR, query_file)
+    print(f"Processing: {query_path}")
 
-    query_df = pd.read_csv(query_file, dtype=str)
+    query_df = pd.read_csv(query_path, dtype=str)
 
     if QUERY_ID_COL not in query_df.columns:
         print(
