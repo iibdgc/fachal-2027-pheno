@@ -9,7 +9,7 @@ This repository contains a four-script pipeline for curating, enriching, dedupli
 ## Pipeline Architecture
 
 ```
-current_curated_master_table_original.csv
+current_curated_master_table_broad_id_harmonized.csv
         │
         ▼
 [1] best_derivatives_sot_merge.py
@@ -45,7 +45,7 @@ Enriches the SOT master table by filling missing values from two supplemental ph
 
 | File                                        | Description           |
 | ------------------------------------------- | --------------------- |
-| `current_curated_master_table_original.csv` | SOT master table      |
+| `current_curated_master_table_broad_id_harmonized.csv` | SOT master table      |
 | `corepheno.3a6a0d55c889.csv`                | Core phenotype export |
 | `phenotype-v2_v2.csv`                       | Phenotype v2 export   |
 

@@ -4,7 +4,7 @@ set -euo pipefail
 # ----------------------------------------------------------------------
 # 1️⃣  Download the source master table from S3
 # ----------------------------------------------------------------------
-SRC="s3://fachal-2027-pheno/curation-output-intermediate/current_curated_master_table_original.csv"
+SRC="s3://fachal-2027-pheno/curation-pheno-source-fragments/current_curated_master_table_broad_id_harmonized.csv"
 DEST_DIR="curation_tmp"
 LOCAL_ORIG="${DEST_DIR}/current_curated_master_table_original.csv"
 
@@ -12,6 +12,12 @@ mkdir -p "${DEST_DIR}"
 
 echo "Downloading source CSV from S3 …"
 aws s3 cp "${SRC}" "${LOCAL_ORIG}" --region us-east-1
+# Sync all source fragment directories (including redcap, international_center_sourced, legacy, etc.)
+aws s3 sync "s3://fachal-2027-pheno/curation-pheno-source-fragments/" "pheno_source_fragments/" --region us-east-1
+# Copy the three auxiliary text files to the repository root where filter_to_outstanding expects them
+cp pheno_source_fragments/deprecate.txt . || true
+cp pheno_source_fragments/redcap_linked.txt . || true
+cp pheno_source_fragments/share_restricted_ids.txt . || true
 
 # The best‑derivatives script expects a file named
 #   current_curated_master_table_broad_id_harmonized.csv
@@ -25,6 +31,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 echo "Running best_derivatives_sot_merge.py …"
 python "${SCRIPT_DIR}/best_derivatives_sot_merge.py"
+# best_derivatives already writes enriched SOT as current_curated_master_table_enriched.csv
 
 echo "Running filter_to_outstanding.py …"
 python "${SCRIPT_DIR}/filter_to_outstanding.py"

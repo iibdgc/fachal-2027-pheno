@@ -43,6 +43,9 @@ uv pip install -r hygiene/uv.lock
 
 # Ensure the curated phenotype CSV is present (produced by the curation pipeline)
 # It should be named `current_curated_master_table_enriched_dedup_flagged.csv`
+# The curation pipeline now pulls the source SOT from:
+# `s3://fachal-2027-pheno/curation-pheno-source-fragments/current_curated_master_table_broad_id_harmonized.csv`
+# This file is downloaded, enriched, and the final flagged CSV is uploaded to `curation-output-intermediate/`.
 
 # Run the hygiene pipeline – basic usage
 python hygiene/run_all.py
