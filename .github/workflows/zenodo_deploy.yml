@@ -49,7 +49,7 @@ jobs:
       - name: Run hygiene pipeline (skip-review)
         run: |
           cd hygiene
-          uv run ./run_all.py --skip-review
+          uv run ./run_all.py --discover --skip-review
 
       - name: Upload hygiene product to S3
         run: |
